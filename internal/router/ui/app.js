@@ -1033,7 +1033,7 @@
     const w=320,h=96,pad=8;
     let s=el._s;
     if(!s){
-      el.innerHTML='<text class="spark-none" x="160" y="52" text-anchor="middle" fill="#5d6c7f" font-size="11">No samples yet</text><path class="spark-line" fill="none" stroke-width="2" stroke-linejoin="round"/><circle class="spark-dot" r="3"/><text class="spark-last" x="'+(w-pad)+'" y="14" text-anchor="end" font-size="11"></text>';
+      el.innerHTML='<text class="spark-none" x="160" y="52" text-anchor="middle" fill="#7fb38a" font-size="11">No samples yet</text><path class="spark-line" fill="none" stroke-width="2" stroke-linejoin="round"/><circle class="spark-dot" r="3"/><text class="spark-last" x="'+(w-pad)+'" y="14" text-anchor="end" font-size="11"></text>';
       const c=el.children;
       s=el._s={none:c[0],line:c[1],dot:c[2],last:c[3],n:-1};
     }
@@ -1098,10 +1098,10 @@
     $('act-avg-dur').textContent=durs.length?fmtDur(durs.reduce((a,b)=>a+b,0)/durs.length):'—';
     $('act-errors').textContent=errs;
     const chrono=rows.slice().reverse();
-    spark($('chart-gen'), chrono.map(e=>Number(e.tokens&&e.tokens.tokens_per_second)||0).filter(v=>v>0), '#63dda1');
-    spark($('chart-prompt'), chrono.map(e=>Number(e.tokens&&e.tokens.prompt_per_second)||0).filter(v=>v>0), '#58d6e6');
-    spark($('chart-dur'), chrono.map(e=>Number(e.duration_ms)||0), '#8db8ff');
-    spark($('chart-ttft'), chrono.map(e=>Number(e.ttft_ms)||0).filter(v=>v>0), '#f1bb62');
+    spark($('chart-gen'), chrono.map(e=>Number(e.tokens&&e.tokens.tokens_per_second)||0).filter(v=>v>0), '#4dff88');
+    spark($('chart-prompt'), chrono.map(e=>Number(e.tokens&&e.tokens.prompt_per_second)||0).filter(v=>v>0), '#4ee6e6');
+    spark($('chart-dur'), chrono.map(e=>Number(e.duration_ms)||0), '#8fb6ff');
+    spark($('chart-ttft'), chrono.map(e=>Number(e.ttft_ms)||0).filter(v=>v>0), '#ffb000');
     $('chart-gen-label').textContent=gens.length?'tok/s':'tok/s';
     const running=[...actLive.values()].filter(e=>actShow.has(pathGroup(e.path))).filter(actMatch).sort((a,b)=>Date.parse(b.started)-Date.parse(a.started));
     rows=running.concat(rows);
