@@ -394,3 +394,9 @@ button.recording{background:transparent}
 .lvl-upstream .log-msg{color:var(--text)}
 .log-line mark{border-radius:0;background:var(--cyan);color:var(--accent-ink)}
 @media(max-width:740px){.activity-charts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* ===== retro: telemetry freshness and router-down state ===== */
+/* Router unreachable: keep the last snapshot on screen, greyed out, so nobody mistakes it for live data. */
+#dashboard.stale .stat-value,#dashboard.stale .table td,#dashboard.stale .table td *,#dashboard.stale .vbar,#dashboard.stale .vbar-free{color:var(--off)}
+#dashboard.stale #updated{color:var(--amber)}
+.peer-stale .peer-value{color:var(--off)}
