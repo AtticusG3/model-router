@@ -7,7 +7,7 @@
   const icon=s=>{const paths={model:'<path d="M6 4.5 12 2l6 2.5v6L12 13l-6-2.5v-6Z"/><path d="m6 10.5 6 2.5 6-2.5M12 13v5"/>',peer:'<circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="m8.2 10.8 7.5-3.6M8.2 13.2l7.5 3.6"/>'};return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">'+(paths[s]||paths.model)+'</svg>'};
   // Family id -> SVG, filled from ui/families at build time.
   const FAMILY_ICONS=__EMBED_FAMILY_ICONS__;
-  const pageCopy={dashboard:['Fleet node','Overview','Live capacity and model activity for this router.'],playground:['Operator tools','Playground','Try a streaming chat, an image, an embeddings, a rerank, a decision, a speech, a transcription, a video, a music or sound effect request, or a load test against this router.'],activity:['Observability','Activity','Generation, audio, video and realtime requests on this node, with token or media stats and captured bodies.'],logs:['Observability','Logs','Live router, upstream and mesh output.']};
+  const pageCopy={dashboard:['MR.OV','Overview','Live capacity and model activity for this router.'],playground:['MR.PG','Playground','Try a streaming chat, an image, an embeddings, a rerank, a decision, a speech, a transcription, a video, a music or sound effect request, or a load test against this router.'],activity:['MR.ACT','Activity','Generation, audio, video and realtime requests on this node, with token or media stats and captured bodies.'],logs:['MR.LOG','Logs','Live router, upstream and mesh output.']};
   document.querySelectorAll('.nav button').forEach(b=>b.onclick=()=>{const view=b.dataset.view;document.querySelectorAll('.nav button').forEach(x=>{x.classList.remove('active');x.removeAttribute('aria-current')});const wasLogs=$('logs').classList.contains('active'),wasAct=$('activity').classList.contains('active');document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));b.classList.add('active');b.setAttribute('aria-current','page');$(view).classList.add('active');$('eyebrow').textContent=pageCopy[view][0];$('page-title').textContent=pageCopy[view][1];$('page-subtitle').textContent=pageCopy[view][2];if(view!=='logs')logStop();else if(!wasLogs)logStart();if(view!=='activity')actStop();else if(!wasAct)actStart()});
   async function json(url,opts){const r=await fetch(url,opts);const text=await r.text();let data;try{data=JSON.parse(text)}catch(e){data={error:text}}if(!r.ok){const e=new Error(data.error||text||('HTTP '+r.status));e.status=r.status;throw e}return data}
   function setHealth(ok,message){$('health').textContent=message;$('side-health').textContent=ok?'Status updates every 3 seconds':'Unable to reach status endpoint';$('health-dot').className='status-dot '+(ok?'':'off');$('side-dot').className='status-dot '+(ok?'':'off')}
@@ -1652,6 +1652,32 @@
     logPause=ev.target.checked;
     logStatus();
     if(!logPause)logPaint();
+  });
+
+  // Console shell: the message line, CRT effects, the command line and single-key shortcuts.
+  // say() is the one place results and errors are reported; an error goes to the alert region.
+  function say(text,tone){const a=$('msg-alert'),s=$('msg-status');if(tone==='err'){s.textContent='';a.textContent=text;return}a.textContent='';s.className='tone-'+(tone||'info');s.textContent=text}
+  const mm=q=>!!(window.matchMedia&&window.matchMedia(q).matches);
+  // Effects default off when the OS asks for less motion or more contrast. Not stored: app.js keeps nothing client-side.
+  function fxSet(on){const r=document.documentElement;if(r&&r.classList)r.classList.toggle('fx',on);const b=$('fx-toggle');b.setAttribute('aria-pressed',on?'true':'false');b.textContent='FX '+(on?'on':'off')}
+  let fxOn=!(mm('(prefers-reduced-motion: reduce)')||mm('(prefers-contrast: more)')||mm('(forced-colors: active)'));
+  fxSet(fxOn);
+  $('fx-toggle').addEventListener('click',()=>{fxOn=!fxOn;fxSet(fxOn)});
+  const goView=v=>{const b=document.querySelector('.nav [data-view='+v+']');if(b)b.click()};
+  const goTab=t=>{goView('playground');const b=$('pg-tab-'+t);if(b)b.click()};
+  const PG_TABS=['chat','image','embeddings','rerank','decision','speech','transcription','video','audiogen','load','realtime'];
+  // Commands only navigate or filter; nothing typed here changes router state.
+  const CMDS={1:()=>goView('dashboard'),overview:()=>goView('dashboard'),2:()=>goView('playground'),playground:()=>goView('playground'),3:()=>goView('activity'),activity:()=>goView('activity'),4:()=>goView('logs'),logs:()=>goView('logs'),fx:()=>{fxOn=!fxOn;fxSet(fxOn)}};
+  PG_TABS.forEach(t=>{CMDS[t]=()=>goTab(t)});
+  function runCommand(raw){const c=raw.trim().toLowerCase();if(!c)return;const sp=c.indexOf(' '),name=sp<0?c:c.slice(0,sp),arg=sp<0?'':c.slice(sp+1).trim();const f=CMDS[name];if(!f){say('✕ Unknown command "'+c+'". Try: '+Object.keys(CMDS).filter(k=>isNaN(k)).join(', ')+'.','err');return}f(arg);say('Command: '+c)}
+  const cmdEl=$('cmd-input');
+  cmdEl.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();runCommand(cmdEl.value);cmdEl.value=''}else if(e.key==='Escape'){cmdEl.value='';cmdEl.blur()}});
+  document.addEventListener('keydown',e=>{
+    const t=e.target||{},tag=(t.tagName||'').toLowerCase();
+    if(e.ctrlKey||e.metaKey||e.altKey||e.defaultPrevented||tag==='input'||tag==='textarea'||tag==='select'||t.isContentEditable)return;
+    if(document.querySelector('dialog[open]'))return;
+    const keys={1:()=>goView('dashboard'),2:()=>goView('playground'),3:()=>goView('activity'),4:()=>goView('logs'),'/':()=>cmdEl.focus(),x:()=>{fxOn=!fxOn;fxSet(fxOn)}};
+    const f=keys[e.key];if(f){e.preventDefault();f()}
   });
 
   actFilterPaint();

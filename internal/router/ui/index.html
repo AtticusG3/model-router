@@ -3,45 +3,47 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#58d6e6">
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2358d6e6'/%3E%3Cpath d='M16 6.5 24 11v10l-8 4.5L8 21V11Z' fill='none' stroke='%23082027' stroke-width='2.2' stroke-linejoin='round'/%3E%3Cpath d='m11.5 13.5 4.5 2.6 4.5-2.6M16 16.1V21' fill='none' stroke='%23082027' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#070b08">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%234dff88'/%3E%3Cpath d='M16 6.5 24 11v10l-8 4.5L8 21V11Z' fill='none' stroke='%23031008' stroke-width='2.2' stroke-linejoin='round'/%3E%3Cpath d='m11.5 13.5 4.5 2.6 4.5-2.6M16 16.1V21' fill='none' stroke='%23031008' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <title>model-router · control room</title>
 <style>
 __EMBED_CSS__
 </style>
 </head>
 <body>
+<a class="skip" href="#main">Skip to content</a>
 <div class="shell">
-  <aside class="sidebar" aria-label="Primary navigation">
+  <header class="sidebar">
     <div class="brand">
       <div class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 8.5 12 5l6 3.5v7L12 19l-6-3.5v-7Z"/><path d="m9 10 3 1.8 3-1.8M12 12v4"/></svg></div>
       <div><div class="brand-name">model-router</div><span class="brand-sub">control room</span></div>
     </div>
     <div class="nav-label">Workspace</div>
-    <nav class="nav">
-      <button class="active" data-view="dashboard" aria-label="Overview" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg><span>Overview</span></button>
-      <button data-view="playground" aria-label="Playground"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 5.5v13l10-6.5-10-6.5Z"/></svg><span>Playground</span></button>
-      <button data-view="activity" aria-label="Activity"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 19V5M4 19h16"/><path d="m8 14 3-4 3 2 5-7"/></svg><span>Activity</span></button>
-      <button data-view="logs" aria-label="Logs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 5h14M5 9h14M5 13h9M5 17h6"/><path d="m17 15 3 3-3 3"/></svg><span>Logs</span></button>
+    <nav class="nav" aria-label="Primary">
+      <button class="active" data-view="dashboard" aria-label="Overview" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg><span class="key" aria-hidden="true">1</span><span>Overview</span></button>
+      <button data-view="playground" aria-label="Playground"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 5.5v13l10-6.5-10-6.5Z"/></svg><span class="key" aria-hidden="true">2</span><span>Playground</span></button>
+      <button data-view="activity" aria-label="Activity"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 19V5M4 19h16"/><path d="m8 14 3-4 3 2 5-7"/></svg><span class="key" aria-hidden="true">3</span><span>Activity</span></button>
+      <button data-view="logs" aria-label="Logs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 5h14M5 9h14M5 13h9M5 17h6"/><path d="m17 15 3 3-3 3"/></svg><span class="key" aria-hidden="true">4</span><span>Logs</span></button>
     </nav>
-    <div class="sidebar-bottom"><div class="node-chip"><span class="status-dot" id="side-dot"></span><div><strong id="side-node">Connecting…</strong><span id="side-health">Polling router status</span></div></div></div>
-  </aside>
+    <div class="sidebar-bottom"><div class="node-chip"><span class="status-dot" id="side-dot"></span><div><strong id="side-node">Connecting…</strong><span id="side-health">Polling router status</span></div></div><button type="button" class="ghost fx-toggle" id="fx-toggle" aria-pressed="false" title="CRT effects: scanlines and glow (key x)">FX off</button></div>
+  </header>
 
   <div class="content">
     <header class="topbar">
-      <div><div class="eyebrow" id="eyebrow">Fleet node</div><h1 class="page-title" id="page-title">Overview</h1><p class="page-subtitle" id="page-subtitle">Live capacity and model activity for this router.</p></div>
+      <div><div class="eyebrow" id="eyebrow">MR.OV</div><h1 class="page-title" id="page-title">Overview</h1><p class="page-subtitle" id="page-subtitle">Live capacity and model activity for this router.</p></div>
       <div class="top-actions"><div class="connection"><span class="status-dot" id="health-dot"></span><span id="health">Checking health</span></div><button class="ghost" onclick="refresh()" aria-label="Refresh router status"><svg class="refresh-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3.9L4 9"/><path d="M4 5v4h4M4 13a8 8 0 0 0 14.9 3.9L20 15"/><path d="M20 19v-4h-4"/></svg></button></div>
     </header>
 
-    <main id="dashboard" class="view active">
+    <main id="main" tabindex="-1">
+    <section id="dashboard" class="view active" aria-labelledby="page-title">
       <section class="overview" aria-label="Router summary"><div class="stat-card"><div class="stat-top"><span>Available GPUs</span><span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 2v3M15 2v3M9 19v3M15 19v-3M19 9h3M19 15h3M2 9h3M2 15h3"/></svg></span></div><div class="stat-value" id="stat-gpus">—</div></div><div class="stat-card"><div class="stat-top"><span>Models online</span><span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 4.5 12 2l6 2.5v6L12 13l-6-2.5v-6Z"/><path d="m6 10.5 6 2.5 6-2.5M6 15.5l6 2.5 6-2.5M12 13v5"/></svg></span></div><div class="stat-value" id="stat-running">—</div></div><div class="stat-card"><div class="stat-top"><span>Catalog entries</span><span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 5.5A2.5 2.5 0 0 1 7.5 3H19v16H7.5A2.5 2.5 0 0 0 5 21.5v-16Z"/><path d="M5 5.5v16M9 7h6M9 11h6"/></svg></span></div><div class="stat-value" id="stat-models">—</div></div><div class="stat-card"><div class="stat-top"><span>Peer links</span><span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="m8.2 10.8 7.5-3.6M8.2 13.2l7.5 3.6"/></svg></span></div><div class="stat-value" id="stat-peers">—</div></div></section>
 
       <section class="section"><div class="section-heading"><div><h2>GPU capacity</h2><p>Live nvidia-smi free VRAM, plus what would free if stale models were evicted.</p></div><span class="subtle mono" id="updated">Waiting for snapshot</span></div><div class="gpu-grid" id="gpu-cards"></div></section>
       <section class="section"><div class="section-heading"><div><h2>Model catalog</h2><p>Unique models available on this mesh. The router picks a node.</p></div><div class="right"><span class="subtle" id="model-summary"></span><button class="ghost" onclick="refresh()">Refresh data</button></div></div><div class="panel"><div class="table-wrap"><table class="table"><thead><tr><th>Model</th><th>Origin</th><th>State</th><th>VRAM</th><th>Actions</th></tr></thead><tbody id="models"></tbody></table></div></div></section>
       <section class="section"><div class="section-heading"><div><h2>Peer network</h2><p>Fresh telemetry from neighboring router nodes.</p></div></div><div class="peer-grid" id="peers"></div></section>
-    </main>
+    </section>
 
-    <main id="playground" class="view">
+    <section id="playground" class="view" aria-labelledby="page-title">
       <div class="chips tabs" role="tablist" aria-label="Playground">
         <button class="chip active" role="tab" id="pg-tab-chat" data-tab="chat" aria-selected="true" aria-controls="pg-chat">Chat</button>
         <button class="chip" role="tab" id="pg-tab-image" data-tab="image" aria-selected="false" aria-controls="pg-image" tabindex="-1">Image</button>
@@ -78,9 +80,9 @@ A cat sat on the mat.</textarea></label><button class="primary" id="rerank-submi
       <div id="pg-load" role="tabpanel" aria-labelledby="pg-tab-load" hidden><div class="playground"><section class="panel"><div class="panel-header"><div><h2>Load test</h2><p>Send many chat requests through <code>/v1/chat/completions</code>.</p></div></div><div class="form"><label><span>Model</span><select id="load-model" aria-label="Load test model"></select></label><label><span>Prompt</span><textarea id="load-prompt" rows="4">Reply with the single word: ready.</textarea></label><div class="two"><label><span>Concurrency</span><input id="load-conc" type="number" value="2" min="1" max="64"></label><label><span>Requests</span><input id="load-count" type="number" value="20" min="1" max="1000"></label></div><label><span>Max tokens</span><input id="load-tokens" type="number" value="16" min="1"></label><div class="two"><button class="primary" id="load-start" onclick="startLoad()">Start</button><button id="load-cancel" onclick="cancelLoad()" disabled>Cancel</button></div></div></section><section class="panel"><div class="panel-header"><div><h2>Results</h2><p>The test keeps running if you switch tabs. Requests go through the router like any client, so models may load on demand.</p></div><span class="subtle" id="load-status" role="status"></span></div><div id="load-output" class="output muted">Results appear here.</div></section><section class="panel history"><div class="panel-header"><div><h2>History</h2><p>Newest first. Kept in this page only, so a reload clears it.</p></div><button class="ghost" onclick="clearHistory('load')">Clear history</button></div><ul id="hist-load" class="history-list" aria-label="Load test history"><li class="subtle">No requests yet.</li></ul></section></div></div>
 
       <div id="pg-realtime" role="tabpanel" aria-labelledby="pg-tab-realtime" hidden><div class="playground"><section class="panel"><div class="panel-header"><div><h2>Realtime playground</h2><p>Open a websocket session on <code>/v1/realtime</code> and chat in text.</p></div></div><div class="form"><label><span>Model</span><select id="rt-model" aria-label="Realtime model"></select></label><div class="two"><button class="primary" id="rt-open" onclick="openRealtime()">Open session</button><button id="rt-close" onclick="closeRealtime()" disabled>Close session</button></div><label><span>Message</span><textarea id="rt-input" rows="4">Say hello in one short sentence.</textarea></label><button class="primary" id="rt-send" onclick="sendRealtime()" disabled>Send</button></div></section><section class="panel"><div class="panel-header"><div><h2>Session</h2><p>Streamed replies, events, errors and disconnects. The session stays open if you switch tabs.</p></div><span class="subtle" id="rt-status" role="status">Closed</span></div><div id="rt-output" class="output muted" aria-live="polite">Open a session to begin.</div></section><section class="panel history"><div class="panel-header"><div><h2>History</h2><p>Newest first. Kept in this page only, so a reload clears it.</p></div><button class="ghost" onclick="clearHistory('realtime')">Clear history</button></div><ul id="hist-realtime" class="history-list" aria-label="Realtime history"><li class="subtle">No requests yet.</li></ul></section></div></div>
-    </main>
+    </section>
 
-    <main id="activity" class="view">
+    <section id="activity" class="view" aria-labelledby="page-title">
       <div class="log-toolbar" role="region" aria-label="Activity filter">
         <div class="chips" id="act-filter" role="group" aria-label="Show requests by path">
           <button class="chip active" data-group="chat" aria-pressed="true">Chat</button>
@@ -112,7 +114,7 @@ A cat sat on the mat.</textarea></label><button class="primary" id="rerank-submi
       <section class="section"><div class="section-heading"><div><h2>Generation requests</h2><p>Click a row to open the captured request and response.</p></div><div class="right"><select class="chip" id="act-peer" aria-label="Filter activity by peer"><option value="">All</option><option value="local">Local</option></select><span class="subtle" id="activity-hint">In-memory on this node</span></div></div>
         <div class="panel"><div class="table-wrap"><table class="table activity-table"><thead><tr><th>Time</th><th>Model</th><th>Origin</th><th>Path</th><th>Status</th><th>Prompt</th><th>Generated</th><th>Prompt tok/s</th><th>Gen tok/s</th><th>TTFT</th><th>Duration</th></tr></thead><tbody id="activity-rows"></tbody></table></div></div>
       </section>
-    </main>
+    </section>
     <dialog id="activity-dialog" class="capture-dialog" aria-labelledby="capture-title">
       <div class="capture-bar"><div><h2 id="capture-title">Request capture</h2><p class="subtle" id="capture-meta"></p></div><div class="capture-actions"><button class="ghost" type="button" id="capture-toggle" disabled>Show raw</button><button class="ghost" type="button" id="capture-close" aria-label="Close capture">Close</button></div></div>
       <div id="capture-parsed" class="capture-parsed" hidden></div>
@@ -128,7 +130,7 @@ A cat sat on the mat.</textarea></label><button class="primary" id="rerank-submi
         </div>
       </details>
     </dialog>
-    <main id="logs" class="view">
+    <section id="logs" class="view" aria-labelledby="page-title">
       <div class="log-toolbar" role="region" aria-label="Log controls">
         <div class="chips" id="log-tabs" role="group" aria-label="Log source">
           <button class="chip active" data-src="" aria-pressed="true">Combined</button>
@@ -143,7 +145,13 @@ A cat sat on the mat.</textarea></label><button class="primary" id="rerank-submi
         <a class="subtle" href="/_router/metrics" target="_blank" rel="noopener">Raw metrics</a>
       </div>
       <div id="log-output" class="log-view" role="log" aria-live="off" aria-label="Log lines" tabindex="0"></div>
+    </section>
     </main>
+    <footer class="console" aria-label="Console">
+      <div class="msg-line"><div id="msg-alert" role="alert"></div><div id="msg-status" role="status"><span class="subtle">Ready.</span></div></div>
+      <div class="cmd-line"><label for="cmd-input">Command ===&gt;</label><input id="cmd-input" type="text" autocomplete="off" spellcheck="false" placeholder="chat · image · activity · logs · fx" aria-describedby="key-legend"></div>
+      <p class="key-legend" id="key-legend"><span><b>1</b>=Overview</span> <span><b>2</b>=Playground</span> <span><b>3</b>=Activity</span> <span><b>4</b>=Logs</span> <span><b>/</b>=Command</span> <span><b>x</b>=Effects</span> <span><b>Esc</b>=Close</span> <span>Keys work when you're not typing in a field.</span></p>
+    </footer>
   </div>
 </div>
 <script>
