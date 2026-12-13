@@ -46,9 +46,7 @@ flowchart LR
   pipeline caption, live free VRAM, and free VRAM if stale or idle models were
   evicted. Requests reach whatever a router peer's catalog advertises, so for
   routing `peers[].models` is only needed for `kind: openai` peers and older
-  routers. A `peer/model` pool target still needs the model in that peer's
-  `models` list: pool targets are checked against config only, and an unlisted
-  one fails the load or reload with `pool ... unknown target`. Optional LAN discovery scans
+  routers. Optional LAN discovery scans
   private /24s at startup and on a backoff timer for router peers the config
   does not name.
 - Spills requests to peers when the local node can't serve them (model not
@@ -299,8 +297,7 @@ left out of the telemetry catalog and loaded list, its requests are left out of
 the telemetry activity feed (`in_progress`, `recent`), and a request proxied in
 from a peer (or a peer's `POST /_router/load` or `/upstream/`) for it gets
 `404 model not shared`, even if that peer's config still names it, and whether
-it is named by id, alias, filter-set id or a pool (a pool skips unshared members
-for a peer). Local clients are unaffected, and the local Activity page still
+it is named by id or alias. Local clients are unaffected, and the local Activity page still
 lists them.
 
 **Upgrade every caller before you set `share: false`.** A router on 2252e2b or
@@ -444,10 +441,10 @@ or the key on another `api_type`, fails `-check` with the stanza named.
 
 | What the router does | Result |
 |---|---|
-| Body is not a JSON object with `state` and named, typed `questions` | `400` naming the model, before any load, on every route (stanza, alias, pool, peer) |
+| Body is not a JSON object with `state` and named, typed `questions` | `400` naming the model, before any load, on every route (stanza, alias, peer) |
 | Backend answers `2xx` without an `answers` object | `502` naming the model |
 | Backend answers `2xx` with answers | client gets the backend's bytes unchanged |
-| Backend answers `402`, `403` or anything else | passed through once, never retried; only a pool tries its next target on a `5xx`, as for any pool |
+| Backend answers `402`, `403` or anything else | passed through once, never retried |
 
 The Playground **Decision** tab lists decision stanzas only and sends the
 System One body as typed. Activity rows show the question count, each answer
@@ -566,7 +563,7 @@ docs/                    docs index, VRAM ladder, ADRs, backend research
 cmd/model-router/        the router binary
 cmd/fake-model/          test backend (OpenAI + sdapi + audio/voice/realtime/video-job surface)
 internal/config/         config loading/validation
-internal/router/         matcher, admission, supervisor, telemetry, pools, proxy, server
+internal/router/         matcher, admission, supervisor, telemetry, proxy, server
 configs/                 per-node YAML + qwen-fixed-chat-template.jinja
 deploy/                  systemd units, swap-over procedure, sd-server shim + tests, Z-Image patch build script
 third_party/             vendor patches (sd-server Z-Image PE, #203)

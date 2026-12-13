@@ -178,7 +178,7 @@ type Stanza struct {
 	// name (a family id such as qwen, mistral or flux). UI metadata only.
 	Family string `yaml:"family"`
 	// Params and Owner are the model's parameter count (e.g. "27B") and maker,
-	// shown in the catalog. They win over catalog.metadata_url. UI metadata only.
+	// shown in the catalog. They win over catalog.hub. UI metadata only.
 	Params string `yaml:"params"`
 	Owner  string `yaml:"owner"`
 	// HFRepo and ModelScopeRepo are the model's "owner/name" repo on Hugging

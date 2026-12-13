@@ -62,17 +62,13 @@ per node.
 Aliases are other ids that resolve to that stanza (legacy client names such
 as `coding-pool` or `daily-driver`). They are not separate catalog rows.
 
-Pools are a compatibility spillover list for clients that still POST a
-selector id. They are not catalog names and they are not listed in
-`/v1/models` or the operator UI.
-
 `unlisted` is accepted so old llama-swap configs still parse. The catalog
 lists every local stanza anyway.
 
 ## What runs in the binary
 
 1. **Stanza catalog**: the local YAML, listing every model this node can run, plus
-   pools, peers, and preload.
+   peers and preload.
 2. **Process supervisor**: spawns, health-polls, restarts, and stops one
    backend process per instance.
 3. **GPU poller**: `nvidia-smi` only (no pynvml, so the binary stays
@@ -505,7 +501,7 @@ gets 400, not a 502.
      (`model`, plus any stanza `body_field`).
    - Form and multipart: the `model` field, then the query.
    - GET: query `model`.
-   - If that id is a local stanza, an alias, a pool, `peer/model`, or a bare
+   - If that id is a local stanza, an alias, `peer/model`, or a bare
      id some peer lists, it wins over path matching.
    - Otherwise `path_prefix`: the `path_default` stanza for that prefix, or
      the first stanza in config order.
@@ -514,29 +510,20 @@ gets 400, not a 502.
    - Anything else is `404` with `no model id could be identified`.
 3. Resolve the id:
    - Local stanza or alias → this node.
-   - Pool → spillover, targets in order. A target is eligible while its
-     in-flight count is under the spillover cap and it is running or can
-     start (local), or the peer is eligible (below).
    - `peer/model` → that peer, if its configured `models` list or the
-     `catalog` in its cached telemetry contains the id. A `peer/model` pool
-     target is checked at config load and reload against the configured
-     `models` list only, so the model must be listed there or the config
-     fails with `pool ... unknown target`.
+     `catalog` in its cached telemetry contains the id.
    - Bare id that only a peer lists → mesh pick (below).
 4. **Local.** If the request arrived from another router
    (`X-Model-Router-Peer`), it stays here. No spill back. A stanza with
    `share: false` answers such a request (and a peer's `POST /_router/load`
    or `/upstream/{model_id}`) with `404 model not shared`, whether it is named
-   by id, alias or filter-set id. A pool named in such a request skips its
-   `share: false` members; a pool with only unshared members answers
-   `404 model not shared`. A router on 2252e2b or earlier does not send
+   by id or alias. A router on 2252e2b or earlier does not send
    `X-Model-Router-Peer` on its `POST /_router/load`, so that load counts as
    a local client's and loads the model (possibly evicting another); only
    its proxied request after that gets `404`. Upgrade every caller, or drop
    the model from their `peers[].models`, before setting `share: false`.
-   - If this node cannot serve it now, try a spill first: later targets of
-     any pool that names this model, then a peer that lists the same
-     `model_id`.
+   - If this node cannot serve it now, try a spill first: a peer that lists the
+     same `model_id`.
    - Prefer a running instance with a free slot, then a starting one. If
      every copy is at its slot cap, start another copy only when
      `max_instances` allows and a GPU fits that copy without evicting
@@ -677,9 +664,8 @@ measured limits are in `docs/research/tts-backends.md`.
   backend at once. A request over the cap waits at the router for a free slot,
   up to `admit_timeout_seconds` (one budget with any wait for GPU room), then
   gets `503` with `Retry-After`. Other api_types still queue on the backend.
-- **Other routes and field names.** `path_rewrite` and `filters.renameParams`
-  (see Config) fit a backend that serves speech on its own path or takes
-  other field names.
+- **Other routes.** `path_rewrite` (see Config) fits a backend that serves
+  speech on its own path.
 
 Example stanza for the 24 GB card, from `docs/research/tts-backends.md` §6.1
 with the command shortened (see the research note for the real flags):
@@ -704,12 +690,10 @@ with the command shortened (see the research note for the real flags):
     port: 5933
 ```
 
-A backend that serves the API on its own route and field names adds, for
-example:
+A backend that serves the API on its own route adds, for example:
 
 ```yaml
     path_rewrite: [{from: /v1/audio/speech, to: /tts}]
-    filters: {renameParams: {ref_audio: speaker_ref_b64, language: lang}}
 ```
 
 ## Async jobs

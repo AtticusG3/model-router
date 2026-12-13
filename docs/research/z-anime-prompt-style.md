@@ -2,10 +2,10 @@
 
 # Z-Anime prompt style
 
-> **Type:** Explanation · **Audience:** maintainers · **Last reviewed:** 2026-11-22
+> **Type:** Explanation · **Audience:** maintainers · **Last reviewed:** 2026-12-13
 
 Date of reading: 2026-11-22. Part of #204, issue #206. Feeds the `z-anime`
-prompt profile (`internal/router/imageprompt_zanime.go`).
+prompt profile (`internal/router/prompts/z-anime.txt`).
 
 This page records how Z-Anime wants to be prompted, and how that differs from
 its parent, Z-Image ([Z-Image prompt style](z-image-prompt-style.md)). Every
@@ -143,7 +143,7 @@ Enhanced prompt:
 A young anime girl with long silver hair tied in a side ponytail with a blue scrunchie stands on a quiet school rooftop, smiling softly. She wears a white shirt, a red necktie and a navy pleated skirt that moves in the breeze. A chain-link fence and a pale evening sky fill the background, with the girl framed from the knees up in the centre of a tall canvas. Warm sunset rim light catches her hair. Clean line work, professional anime illustration with rich colour.
 ```
 
-This pair is the fixture in `internal/router/imageprompt_zanime_test.go`.
+This pair is the fixture in `internal/router/imageprompt_prose_test.go`.
 
 ## 5. What the profile does
 

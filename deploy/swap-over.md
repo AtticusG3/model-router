@@ -1,6 +1,6 @@
 # Fleet swap-over and binary upgrades
 
-> **Last reviewed:** 2026-11-22
+> **Last reviewed:** 2026-12-13
 
 Two procedures live here: the first swap on a node that still runs llama-swap,
 and the binary and config upgrade on a node that already runs the router.
@@ -33,7 +33,7 @@ Rollout order (least disruptive first):
 1. **nomad** (single local model, 8 GB; use `/ui/` Chat lab to probe mesh peers)
 2. **gareths-homelab** (nginx fronts the router; trivial rollback)
 3. **digger** (small node; sdcpp-webui runs alongside, untouched)
-4. **nugget** (V100; unit is `deploy/model-router.nugget.service`)
+4. **nugget** (offline; archived unit is `archive/deploy/model-router.nugget.service`)
 5. **buster** (LAST: rag-proxy, Open WebUI, Hermes depend on :18080)
 
 ---
@@ -48,32 +48,13 @@ ss -tlnp | grep -E ':(18080|8081|8082)\b'   # per-node port from the table below
 # 1. Install the binary + configs.
 install -m 0755 build/model-router /opt/ai/bin/model-router
 
-# NOTICE: configs/<node>.yaml carries placeholder addresses. Installing it on a
-# node that has no overlay replaces every real peer URL with 10.99.0.x and the
-# node stops reaching the mesh. Install the tracked file only when step 1b's
-# overlay exists on that node. Otherwise keep the node's real-address
-# /opt/ai/config/model-router.yaml and apply the stanza changes to it.
-install -m 0644 configs/<node>.yaml /opt/ai/config/model-router.yaml
+# NOTICE: configs/<node>.yaml carries placeholder addresses (10.99.0.x /
+# 203.0.113.x). Never copy it blindly over a live node's real-address
+# /opt/ai/config/model-router.yaml, or peer URLs will break. On an existing
+# node, keep the live file's real addresses and apply stanza changes to it;
+# on a brand-new node, copy configs/<node>.yaml and replace the placeholders
+# with real LAN/tailnet addresses before starting the service.
 install -m 0644 configs/qwen-fixed-chat-template.jinja /opt/ai/config/qwen-fixed-chat-template.jinja
-
-# 1b. The per-node overlay (#195): REAL peer URLs, discovery subnets and
-#     trusted proxies live in /opt/ai/config/local/<node>.yaml, which is
-#     untracked and merged at load time. NEVER copy a repo config over it, and
-#     never write real addresses into configs/<node>.yaml.
-#
-#       /opt/ai/config/local/<node>.yaml     real values (already on the node)
-#       configs/local/<node>.yaml            gitignored copy for reference
-#
-#     First install on a node that has none: split one out of its live config
-#     before installing the placeholder file.
-#
-#       deploy/overlay-split.py --node <node> /opt/ai/config/model-router.yaml
-#       install -m 0644 configs/local/<node>.yaml /opt/ai/config/local/<node>.yaml
-#
-#     Existing overlay: leave it alone. `-check` prints `overlay: <path>` when
-#     one is merged, so step 2 shows whether the node got its real values.
-# (peers are inline in the config for v0.1; the SPEC's separate peers.yaml can
-#  be introduced later without schema changes)
 
 # 2. Validate.
 /opt/ai/bin/model-router -check -config /opt/ai/config/model-router.yaml
@@ -213,7 +194,7 @@ authoritative for what runs, the tracked file is what the next deploy installs.
 |------|-------------|-------|----------------|-------|
 | buster | :18080 | 🟢 v0.3.0 | `qwen38-flash-next`, `qwen3-0.6b-instruct` (alias `intent-router`), `/v1/embeddings` | RTX 3090 + 2×V100. rag-proxy keeps pointing at 127.0.0.1:18080; NO rag-proxy change needed. Reranker/sparse/turbovec (:18095/:18096/:18097) untouched. |
 | nomad | :8081 | 🟢 v0.3.0 | local `qwen3.5-9b`; Chat lab `qwen38-flash-next` then a mesh id | unlisted local stanza; catalog Load/Unload is local-only; remote ids route through the Chat lab |
-| nugget | :8081 | ⚪ offline | `agents-a1` chat (preload), `qwen3-0.6b-instruct` | Swap as user kevyn; unit is `deploy/model-router.nugget.service` (memlock + TurboQuant lib path). Single V100. |
+| nugget | :8081 | ⚪ offline | `agents-a1` chat (preload), `qwen3-0.6b-instruct` | Swap as user kevyn; archived unit is `archive/deploy/model-router.nugget.service` (memlock + TurboQuant lib path). Single V100. |
 | gareths-homelab | 127.0.0.1:18080 (nginx :8081/:8082) | 🟢 v0.3.0 | `qwen2.5-1.5b-instruct` (preload), `krea-2-turbo` via /sdapi/v1/txt2img | RTX 5060 Ti 16GB. nginx blocks already proxy both ports → 18080; confirm `proxy_buffering off` for SSE |
 | digger | :8082 | 🟢 v0.3.0 | `qwen3-0.6b-instruct`, `qwen3-vl-8b` | RTX 4060 8GB since 2026-11-22 (was a 24GB RTX PRO 4000). Config pruned to two stanzas; the image stanzas moved off this node. |
 

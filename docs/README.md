@@ -57,7 +57,7 @@ Legend: 🟢 current · 🟡 needs review · 🔴 known wrong · 🔵 planned
 | Repo root | [Glossary](../GLOSSARY.md) | Reference | 🟢 current | n/a |
 | Repo root | [CHANGELOG](../CHANGELOG.md) | Reference | 🟢 current | 2026-12-13 |
 | Operations | [Deploy README](../deploy/README.md) | How-to | 🟢 current | 2026-12-13 |
-| Operations | [Swap-over procedure](../deploy/swap-over.md) | How-to | 🟢 current | 2026-11-22 |
+| Operations | [Swap-over procedure](../deploy/swap-over.md) | How-to | 🟢 current | 2026-12-13 |
 | Operations | [Backends](../deploy/backends.md) | Reference | 🟢 current | n/a |
 | Operations | [Z-Image PE patch for sd-server](../third_party/stable-diffusion.cpp/README.md) | How-to | 🟢 current | 2026-11-22 |
 | Operations | [Archive](../archive/README.md) | Reference | 🟢 current | 2026-12-13 |

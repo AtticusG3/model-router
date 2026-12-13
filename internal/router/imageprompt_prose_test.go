@@ -6,7 +6,20 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+
+	"model-router/internal/config"
 )
+
+func TestEveryCaptionFormatHasAProfile(t *testing.T) {
+	for _, name := range config.ImageCaptionFormats {
+		if promptProfiles[name] == nil {
+			t.Errorf("caption %q passes config but has no prompt profile", name)
+		}
+	}
+	if len(promptProfiles) != len(config.ImageCaptionFormats) {
+		t.Errorf("%d profiles, %d allowed captions", len(promptProfiles), len(config.ImageCaptionFormats))
+	}
+}
 
 func TestProsePromptProfiles(t *testing.T) {
 	profiles := []struct {
