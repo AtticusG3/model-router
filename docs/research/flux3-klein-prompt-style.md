@@ -2,10 +2,10 @@
 
 # FLUX.3 Klein prompt style
 
-> **Type:** Explanation · **Audience:** maintainers · **Last reviewed:** 2026-11-22
+> **Type:** Explanation · **Audience:** maintainers · **Last reviewed:** 2026-12-13
 
 Date of reading: 2026-11-22. Part of #204, issue #210. Feeds the
-`flux3-klein` prompt profile (`internal/router/imageprompt_flux3_klein.go`).
+`flux3-klein` prompt profile (`internal/router/prompts/flux3-klein.txt`).
 
 This page records how FLUX.3 Image Klein wants to be prompted, and how that
 differs from FLUX.2 Klein. Every claim links to its source. A claim that
@@ -161,7 +161,7 @@ Enhanced prompt:
 A square, eye-level photograph of a small red fox curled up asleep inside an open vintage brown leather suitcase, which rests on a worn green fabric seat of an old passenger train carriage. The fox lies nose to tail in the centre of the frame, its rust-orange fur soft and slightly ruffled, white chest fur showing and its black-tipped ears folded back, eyes closed. The suitcase lid stands open behind it, lined with faded cream cloth, and a paper luggage tag tied to the handle reads "PLATFORM 9" in neat black handwritten capitals. Beside the seat, a large window shows a blurred green countryside sliding past. Warm late-afternoon sunlight falls through the glass from the left, laying long soft shadows across the fox and the seat. Muted warm palette of rust, brown, cream and olive green. Natural documentary photograph with a shallow depth of field, the background gently out of focus.
 ```
 
-This pair is the fixture in `internal/router/imageprompt_flux3_klein_test.go`,
+This pair is the fixture in `internal/router/imageprompt_prose_test.go`,
 which also covers the verbatim fallback, `enhance_prompt: false` and img2img.
 
 ## 5. What the profile does

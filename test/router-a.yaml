@@ -9,6 +9,7 @@ telemetry:
 stanzas:
   - model_id: agents-a1
     name: "Fake Agents A1"
+    aliases: [coding-pool]
     command: "build/fake-model --port {port} --model agents-a1"
     vram_mb: 0
     device: CUDA0
@@ -32,21 +33,12 @@ stanzas:
 
   - model_id: embed
     name: "Fake Embed"
+    aliases: [embed-pool]
     command: "build/fake-model --port {port} --model embed"
     vram_mb: 0
     spin_up_seconds: 10
     api_type: embedding
     idle_ttl_seconds: 6
-
-pools:
-  coding-pool:
-    strategy: spillover
-    targets: [agents-a1]
-    spillover: 1
-  embed-pool:
-    strategy: spillover
-    targets: [embed]
-    spillover: 1
 
 peers:
   - name: digger

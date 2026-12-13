@@ -5,7 +5,7 @@
 > **Type:** Explanation · **Audience:** maintainers · **Last reviewed:** 2026-11-26
 
 Date of reading: 2026-11-22. Part of #204, issue #207. Feeds the `krea2`
-prompt profile (`internal/router/imageprompt_krea2.go`).
+prompt profile (`internal/router/prompts/krea2.txt`).
 
 This page records how Krea 2 Turbo wants to be prompted, and whether the
 character creator and Ostris edit variants can share that profile. Every
@@ -166,7 +166,7 @@ Enhanced prompt:
 A small corner bakery at dawn, seen from across a quiet cobbled street. A wooden sign above the door reads "FRESH BREAD" in cream painted letters on a dark green board. Warm yellow light spills from the wide front window onto the wet stones, and loaves and pastries are stacked on shelves behind the glass. The shop fills the centre of a wide frame, with the empty street in the foreground and a pale blue sky above the rooftops. Soft early morning light, muted warm palette, natural documentary photograph.
 ```
 
-This pair is the fixture in `internal/router/imageprompt_krea2_test.go`,
+This pair is the fixture in `internal/router/imageprompt_prose_test.go`,
 which also covers the verbatim fallback, `enhance_prompt: false` and img2img.
 
 ## 5. What the profile does

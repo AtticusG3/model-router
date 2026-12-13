@@ -151,7 +151,7 @@ func chatAsync(r *Router, model string) (rec *httptest.ResponseRecorder, done ch
 
 func TestApplyKeepsRunningModelWhenOnlyRoutingChanges(t *testing.T) {
 	ba, bb := newApplyBackend(t, "a", false), newApplyBackend(t, "b", false)
-	first := applySpec{tag: "v1", ttlA: 0, withB: true, tail: "pools:\n  p:\n    targets: [a]\n"}
+	first := applySpec{tag: "v1", ttlA: 0, withB: true}
 	r, sl := newApplyRouter(t, parseApply(t, ba.yaml(bb, first)))
 	if _, err := r.Load("a"); err != nil {
 		t.Fatal(err)
@@ -160,9 +160,8 @@ func TestApplyKeepsRunningModelWhenOnlyRoutingChanges(t *testing.T) {
 
 	second := applySpec{
 		tag: "v1", ttlA: 99, withB: true,
-		aExtra: "    filters:\n      stripParams: [top_k]\n",
-		tail: "pools:\n  p:\n    targets: [b]\n" +
-			"peers:\n  - name: peer1\n    kind: router\n    base_url: http://192.0.2.10:8082\n    models: [far-model]\n",
+		aExtra: "    aliases: [alias-a]\n",
+		tail:   "peers:\n  - name: peer1\n    kind: router\n    base_url: http://192.0.2.10:8082\n    models: [far-model]\n",
 	}
 	if err := r.Apply(parseApply(t, ba.yaml(bb, second))); err != nil {
 		t.Fatalf("Apply: %v", err)
@@ -178,11 +177,8 @@ func TestApplyKeepsRunningModelWhenOnlyRoutingChanges(t *testing.T) {
 		t.Errorf("running a follows ttl %d, want the new 99", got)
 	}
 	cfg := r.Config()
-	if got := cfg.Pool("p").Targets; len(got) != 1 || got[0] != "b" {
-		t.Errorf("pool p targets = %v, want [b]", got)
-	}
-	if cfg.Peer("peer1") == nil || len(cfg.Stanza("a").Filters.StripParams) != 1 {
-		t.Error("peers and filters were not applied")
+	if cfg.Peer("peer1") == nil || cfg.Alias("alias-a") == nil {
+		t.Error("peers and aliases were not applied")
 	}
 }
 
