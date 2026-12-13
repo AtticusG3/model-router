@@ -266,13 +266,6 @@ func TestRealtimeSessionMaxMinutesCloses(t *testing.T) {
 	waitFor(t, "the session to end", func() bool { return r.occupancyOf("chat-a") == 0 })
 }
 
-// A pool id upgrades on the member it resolves to.
-func TestRealtimePoolUpgrades(t *testing.T) {
-	_, h := uploadRouter(t, wsBackend(t, nil).URL, "pools:\n  voice-pool:\n    targets: [chat-a]")
-	conn, br, _ := dialRealtime(t, h, "/v1/realtime?model=voice-pool")
-	echoes(t, conn, br, maskedFrame(1, []byte(`{"type":"session.update"}`)))
-}
-
 // A websocket upgrade on /v1/realtime reaches the peer that serves the model
 // named in the query, with the model id rewritten to the peer's own, and bytes
 // flow both ways after the 101.

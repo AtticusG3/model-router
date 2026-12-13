@@ -8,7 +8,18 @@ Tags: `v0.1.0` (back-filled from the merges on `master` up to 2026-11-22, re-poi
 
 ## [Unreleased]
 
-Nothing yet.
+### Changed
+
+- Converted the six plain-prose image caption enhancer profiles (`z-image`, `z-anime`, `krea2`, `flux2-klein`, `flux3-klein`, `qwen-image-2.1`) from per-profile Go files to embedded text templates under `internal/router/prompts/`.
+- Split `internal/router/router.go` into focused files (`router.go`, `eviction.go`, `local_proxy.go`, `peer_proxy.go`, `catalog_status.go`).
+- Archived one-off `deploy/` benchmark/graft scripts, unused `llama-server.wrapper.*` files, `overlay-split.py`, and offline `nugget` files under `archive/` for 90-day retention (eligible for deletion after 2027-03-13).
+
+### Removed
+
+- Retired the unused `-overlay` runtime config loader (`internal/config/overlay.go`).
+- Retired unused `pools:`, `filters:`, and `catalog.metadata_url` config/routing subsystems (`max_instances` kept).
+- Removed the duplicate Python `deploy/sd-router-shim` wrapper (and its test suite) and switched `gareths-homelab`'s `fibo-2.0-edit-turbo` stanza to direct `sd-server` + Go `image_pipeline`.
+- Removed offline `nugget` peer entries from `configs/digger.yaml` and `configs/nomad.yaml`.
 
 ## [0.4.0] - 2026-11-26
 

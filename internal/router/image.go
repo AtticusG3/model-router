@@ -181,10 +181,6 @@ func (r *Router) proxyImage(w http.ResponseWriter, req *http.Request, t Target, 
 		return
 	}
 	req = req.WithContext(context.WithValue(context.WithValue(req.Context(), originalImageBodyKey{}, clients), imageNotesKey{}, notes))
-	if err := filterLocal(req, s); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
-	}
 	for _, st := range steps {
 		if st.Rewrite == nil {
 			continue

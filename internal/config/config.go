@@ -11,7 +11,6 @@ import (
 	"os"
 	"regexp"
 	"slices"
-	"sort"
 	"strings"
 	"time"
 
@@ -30,66 +29,6 @@ type Match struct {
 	// PathDefault marks this stanza as the fallback for its path_prefix when
 	// the request body carries no model field.
 	PathDefault bool `yaml:"path_default"`
-}
-
-// Filters rewrite a JSON request body before the backend (or peer) sees it,
-// as in llama-swap. The model id field can never be stripped or set.
-type Filters struct {
-	// StripParams are top-level JSON keys (or form fields) removed from the request.
-	StripParams []string `yaml:"stripParams"`
-	// SetParams are keys set on the request, overwriting the client's value.
-	// A key ending in "?" is set only when the client omitted it.
-	SetParams map[string]any `yaml:"setParams"`
-	// SetParamsByID mints aliases (stanzas only). Each key is an alias id
-	// ("${MODEL_ID}" is the stanza id); its value is applied after SetParams
-	// when a request names that alias.
-	SetParamsByID map[string]map[string]any `yaml:"setParamsByID"`
-	// RenameParams maps a client field name to the name the backend takes
-	// (JSON keys, form fields, multipart parts including files). Renames run
-	// before strip and set, so those use the backend's names.
-	RenameParams map[string]string `yaml:"renameParams"`
-}
-
-// validate rejects empty keys and any attempt to touch a protected field.
-func (f *Filters) validate(owner string, protected ...string) error {
-	check := func(key string) error {
-		bare := strings.TrimSuffix(key, "?")
-		if bare == "" {
-			return fmt.Errorf("%s: filters: empty parameter name", owner)
-		}
-		for _, p := range protected {
-			if bare == p {
-				return fmt.Errorf("%s: filters cannot strip or set %q", owner, p)
-			}
-		}
-		return nil
-	}
-	for _, k := range f.StripParams {
-		if err := check(k); err != nil {
-			return err
-		}
-	}
-	for k := range f.SetParams {
-		if err := check(k); err != nil {
-			return err
-		}
-	}
-	for _, params := range f.SetParamsByID {
-		for k := range params {
-			if err := check(k); err != nil {
-				return err
-			}
-		}
-	}
-	for from, to := range f.RenameParams {
-		if err := check(from); err != nil {
-			return err
-		}
-		if err := check(to); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 // The api_type vocabulary a stanza may declare. An empty api_type is chat.
@@ -314,9 +253,6 @@ type Stanza struct {
 	// Slots is the local concurrency cap (llama.cpp --parallel). 0 in YAML
 	// means derive from --parallel / -np in Command; missing flag → 1.
 	Slots int `yaml:"slots"`
-	// Filters rewrite the request body before the backend sees it. Its
-	// SetParamsByID mints extra ids that resolve to this stanza.
-	Filters Filters `yaml:"filters"`
 	// ImagePipeline runs the image request pipeline for this stanza: request
 	// rewriting, one response retry and response headers. Only api_type: image
 	// may set it. See SPEC.md.
@@ -406,16 +342,6 @@ func (s *Stanza) LaunchEqual(o *Stanza) bool {
 		slices.Equal(s.Env, o.Env) && slices.Equal(s.InstancePorts, o.InstancePorts)
 }
 
-// FilterIDs are the ids minted by Filters.SetParamsByID, sorted.
-func (s *Stanza) FilterIDs() []string {
-	ids := make([]string, 0, len(s.Filters.SetParamsByID))
-	for id := range s.Filters.SetParamsByID {
-		ids = append(ids, id)
-	}
-	sort.Strings(ids)
-	return ids
-}
-
 // InstanceCount is the maximum number of concurrent copies. Always >= 1.
 func (s *Stanza) InstanceCount() int {
 	if s == nil || s.MaxInstances <= 1 {
@@ -495,18 +421,6 @@ func ParseDevice(device string) (idxs []int, split bool, err error) {
 	return idxs, split && len(idxs) > 1, nil
 }
 
-// Pool is a virtual model id resolved to concrete targets per request
-// (llama-swap "selector"). Kept so existing clients can still POST
-// coding-pool etc.; pools are not listed in /v1/models or the UI.
-type Pool struct {
-	Name     string   `yaml:"name"`
-	Strategy string   `yaml:"strategy"`
-	Targets  []string `yaml:"targets"`
-	// Spillover is the in-flight cap per target. 0 = use the local target's
-	// slots (or 1 for a peer with no local stanza).
-	Spillover int `yaml:"spillover"`
-}
-
 // Peer is another node (or plain OpenAI-compatible upstream) that can serve
 // models we don't have locally.
 type Peer struct {
@@ -520,8 +434,6 @@ type Peer struct {
 	// stanzas. The router rewrites this field to the peer-local model id
 	// before proxying. Default "model".
 	BodyField string `yaml:"body_field"`
-	// Filters rewrite the request body before it is sent to this peer.
-	Filters Filters `yaml:"filters"`
 }
 
 // Telemetry tunes the GPU poll and peer sync loops.
@@ -572,13 +484,8 @@ type Security struct {
 	ProxyPrefixes []netip.Prefix `yaml:"-"`
 }
 
-// Catalog points the Model catalog at an optional metadata file.
+// Catalog configures Hugging Face / ModelScope hub metadata for the Model catalog.
 type Catalog struct {
-	// MetadataURL is one JSON file of family and model metadata (see SPEC.md).
-	// Empty means off: the catalog uses built-in data only.
-	MetadataURL string `yaml:"metadata_url"`
-	// RefreshSeconds is how often the file is fetched again. Default 3600.
-	RefreshSeconds int `yaml:"refresh_seconds"`
 	// Hub is off (default), huggingface, modelscope or both (Hugging Face
 	// first, ModelScope as the fallback).
 	Hub            string `yaml:"hub"`
@@ -613,10 +520,9 @@ type Config struct {
 	// StartPort is the base for auto-allocated stanza ports.
 	StartPort int `yaml:"start_port"`
 	// ReservedPorts are ports the router must never auto-allocate (sidecars).
-	ReservedPorts []int           `yaml:"reserved_ports"`
-	Stanzas       []Stanza        `yaml:"stanzas"`
-	Pools         map[string]Pool `yaml:"pools"`
-	Peers         []Peer          `yaml:"peers"`
+	ReservedPorts []int    `yaml:"reserved_ports"`
+	Stanzas       []Stanza `yaml:"stanzas"`
+	Peers         []Peer   `yaml:"peers"`
 	// HeadroomMB is memory left unbooked on every GPU. Admission and every
 	// published free figure subtract it; vram_mb is unchanged. Default 0.
 	HeadroomMB int64 `yaml:"headroom_mb"`
@@ -657,7 +563,6 @@ type Config struct {
 	// Derived lookups (populated by Load).
 	stanzaByID map[string]*Stanza
 	aliasByID  map[string]*Stanza
-	poolByName map[string]*Pool
 	peerByName map[string]*Peer
 	// maxBodyBytes is the largest cap any stanza accepts, so the matcher can
 	// bound a read before it knows which stanza matched.
@@ -841,9 +746,6 @@ func Parse(raw []byte) (*Config, error) {
 	if cfg.Telemetry.PeerStaleSeconds == 0 {
 		cfg.Telemetry.PeerStaleSeconds = DefaultPeerStale
 	}
-	if cfg.Catalog.RefreshSeconds <= 0 {
-		cfg.Catalog.RefreshSeconds = 3600
-	}
 	if err := cfg.Catalog.defaults(); err != nil {
 		return nil, err
 	}
@@ -926,19 +828,6 @@ func Parse(raw []byte) (*Config, error) {
 		if s.Command == "" {
 			return nil, fmt.Errorf("stanza %q: command is required", s.ModelID)
 		}
-		if err := s.Filters.validate(fmt.Sprintf("stanza %q", s.ModelID), "model", s.Match.BodyField); err != nil {
-			return nil, err
-		}
-		// Expand ${MODEL_ID} now so the keys are the ids clients send.
-		byID := map[string]map[string]any{}
-		for id, params := range s.Filters.SetParamsByID {
-			id = strings.ReplaceAll(id, "${MODEL_ID}", s.ModelID)
-			if id == "" || strings.Contains(id, "#") {
-				return nil, fmt.Errorf("stanza %q: setParamsByID id %q is empty or contains '#'", s.ModelID, id)
-			}
-			byID[id] = params
-		}
-		s.Filters.SetParamsByID = byID
 		if s.APIType == "" {
 			s.APIType = APITypeChat
 		}
@@ -1083,32 +972,6 @@ func Parse(raw []byte) (*Config, error) {
 		}
 	}
 
-	cfg.poolByName = map[string]*Pool{}
-	for name, p := range cfg.Pools {
-		if p.Strategy == "" {
-			p.Strategy = "spillover"
-		}
-		// Spillover 0 means "use the target stanza's slots" at pick time.
-		if _, dup := cfg.stanzaByID[name]; dup {
-			return nil, fmt.Errorf("pool %q collides with a stanza id", name)
-		}
-		cp := p
-		cp.Name = name
-		cfg.poolByName[name] = &cp
-		cfg.Pools[name] = cp
-	}
-
-	// Filter-set ids resolve like aliases but are also listed in the catalog.
-	for i := range cfg.Stanzas {
-		s := &cfg.Stanzas[i]
-		for _, id := range s.FilterIDs() {
-			if cfg.stanzaByID[id] != nil || cfg.aliasByID[id] != nil || cfg.poolByName[id] != nil {
-				return nil, fmt.Errorf("stanza %q: setParamsByID id %q collides with another id", s.ModelID, id)
-			}
-			cfg.aliasByID[id] = s
-		}
-	}
-
 	cfg.peerByName = map[string]*Peer{}
 	for i := range cfg.Peers {
 		p := &cfg.Peers[i]
@@ -1122,12 +985,6 @@ func Parse(raw []byte) (*Config, error) {
 			return nil, fmt.Errorf("peer %q: base_url is required", p.Name)
 		}
 		p.BaseURL = strings.TrimRight(p.BaseURL, "/")
-		if len(p.Filters.SetParamsByID) > 0 {
-			return nil, fmt.Errorf("peer %q: setParamsByID is only valid on stanzas", p.Name)
-		}
-		if err := p.Filters.validate(fmt.Sprintf("peer %q", p.Name), "model", p.BodyField); err != nil {
-			return nil, err
-		}
 		if _, dup := cfg.peerByName[p.Name]; dup {
 			return nil, fmt.Errorf("duplicate peer %q", p.Name)
 		}
@@ -1244,11 +1101,6 @@ func (c *Config) validateCatalog() error {
 			}
 			typeDefault[s.APIType] = s.ModelID
 		}
-		for _, a := range s.Aliases {
-			if _, ok := c.poolByName[a]; ok {
-				return fmt.Errorf("alias %q collides with a pool", a)
-			}
-		}
 	}
 	for i := range c.Peers {
 		p := &c.Peers[i]
@@ -1261,13 +1113,6 @@ func (c *Config) validateCatalog() error {
 			return fmt.Errorf("peer %q: kind %q is not router or openai", p.Name, p.Kind)
 		}
 	}
-	for name, p := range c.poolByName {
-		for _, t := range p.Targets {
-			if !c.poolTargetResolves(t) {
-				return fmt.Errorf("pool %q: unknown target %q", name, t)
-			}
-		}
-	}
 	for _, id := range c.Preload {
 		if c.stanzaByID[id] == nil {
 			return fmt.Errorf("preload: unknown model %q", id)
@@ -1276,36 +1121,11 @@ func (c *Config) validateCatalog() error {
 	return nil
 }
 
-// poolTargetResolves reports whether a pool target is a local stanza, an alias,
-// or a peer-qualified id whose peer exists and advertises the model.
-func (c *Config) poolTargetResolves(raw string) bool {
-	if raw == "" {
-		return false
-	}
-	peerName, model, ok := strings.Cut(raw, "/")
-	if ok {
-		p := c.peerByName[peerName]
-		if p == nil || model == "" {
-			return false
-		}
-		for _, m := range p.Models {
-			if m == model {
-				return true
-			}
-		}
-		return false
-	}
-	return c.stanzaByID[raw] != nil || c.aliasByID[raw] != nil
-}
-
 // Stanza returns the local stanza with the given id, or nil.
 func (c *Config) Stanza(id string) *Stanza { return c.stanzaByID[id] }
 
 // Alias returns the stanza an alias resolves to, or nil.
 func (c *Config) Alias(id string) *Stanza { return c.aliasByID[id] }
-
-// Pool returns the pool with the given name, or nil.
-func (c *Config) Pool(name string) *Pool { return c.poolByName[name] }
 
 // Peer returns the peer with the given name, or nil.
 func (c *Config) Peer(name string) *Peer { return c.peerByName[name] }

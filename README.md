@@ -6,7 +6,7 @@ entirely from a YAML config. See `SPEC.md` (goals/architecture), `PLAN.md` (flee
 `docs/vram-fit-ladder.md` (shared `model_id`s and how to fit a weight on a GPU).
 The full docs map is [docs/README.md](docs/README.md).
 
-> **Last reviewed:** 2026-11-25
+> **Last reviewed:** 2026-12-13
 
 ## What it does
 
@@ -70,18 +70,12 @@ CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o build/model-router ./cmd/mo
 
 ## Run
 
-`configs/buster.yaml` is a **byte-identical mirror of the live production config**
-at `/opt/ai/config/model-router.yaml`. Production is the authority; this copy exists
-so the repo shows what the box actually runs. Do not hand-edit it; edit
-`/opt/ai/config/model-router.yaml` (or here and then install it), and re-sync:
-
-```bash
-cp /opt/ai/config/model-router.yaml configs/buster.yaml
-diff -q configs/buster.yaml /opt/ai/config/model-router.yaml && echo in sync
-```
-
-It drifted once for three weeks (Oct 2026) and ended up describing a llama.cpp
-topology that no longer existed, so treat a non-empty `diff` as a bug.
+Tracked files in `configs/` mirror the live production configs at
+`/opt/ai/config/model-router.yaml`, with LAN and tailnet IPs replaced by
+placeholders (`10.99.0.x` and `203.0.113.x`, enforced by
+`internal/config/addresses_test.go`). Production is the authority; compare a
+tracked copy against a live node with the normalised address-blind diff in
+`deploy/swap-over.md`.
 
 ```bash
 ./build/model-router -config configs/buster.yaml -node buster
@@ -257,48 +251,25 @@ after deploying a new binary.
 ## Config
 
 Per-node YAML with `stanzas` (SPEC schema + `device`, `aliases`, `env`,
-`port`), optional `pools` (compat spillover ids such as `coding-pool`; not
-listed), `peers` (`kind: router` for fleet nodes, `kind: openai` for
+`port`), `peers` (`kind: router` for fleet nodes, `kind: openai` for
 proxy-only upstreams like openrouter), `preload`, `catalog`, `telemetry`
 tuning and `discovery`. Tracked fleet configs are in `configs/` (plus
 `qwen-fixed-chat-template.jinja` for Qwen 3.5/3.6/3.8 llama-server
-stanzas); they carry placeholder addresses, so read the next section before
+stanzas); they carry placeholder addresses, so substitute real addresses before
 copying one onto a node. The deploy procedure, the tracked-vs-live diff and the
 rule that a config ships with a binary that can parse it are in
 `deploy/swap-over.md`.
 
-### Addresses, placeholders and the per-node overlay
+### Placeholder addresses in git
 
-Tracked files carry **placeholder addresses only** (#184/#195): the LAN /24 is
+Tracked files carry **placeholder addresses only** (#184): the LAN /24 is
 written as `10.99.0.x` and tailnet hosts as `203.0.113.x`, keeping the original
-last octet. The real values live in an untracked overlay that is merged over the
-tracked config at load time:
-
-```
-/opt/ai/config/model-router.yaml         <- tracked config, placeholders
-/opt/ai/config/local/buster.yaml         <- overlay, REAL values, gitignored
-```
-
-`model-router` looks for `<config dir>/local/<node>.yaml` by default, where
-`<node>` is `-node` or the hostname; `-overlay <path>` names one explicitly, and
-`-overlay ""` is not needed because the default is the convention. A missing
-overlay is normal: a fresh checkout runs on the tracked file alone. Maps merge
-recursively and the overlay wins; lists (such as `peers`) and scalars replace the
-base value. An overlay that exists but does not parse or validate is an error,
-never a silent fallback. `-check` prints `overlay: <path>` when one was merged.
-
-On 2026-11-22 no node uses an overlay: buster, gareths-homelab, nomad and digger
-each run a real-address `/opt/ai/config/model-router.yaml`, and the tracked copy
-is a mirror to compare against, not the file they run. Compare them with the
-normalised diff in [swap-over](deploy/swap-over.md#check-a-tracked-config-against-a-live-node):
-the addresses differ by design, anything else is drift. Production is
-authoritative for what runs; the tracked file is what the next deploy installs.
-
-`deploy/overlay-split.py` builds the pair from a live config (it writes
-`configs/local/<node>.yaml` and rewrites `configs/<node>.yaml` with
-placeholders); `--check` fails if a tracked file still holds a real address. A Go
-test (`internal/config`) enforces the same rule in `go test ./...` and `make
-check`, so a real address cannot be committed by accident.
+last octet. Production nodes run a real-address `/opt/ai/config/model-router.yaml`;
+compare tracked vs live with the normalised diff in
+[swap-over](deploy/swap-over.md#check-a-tracked-config-against-a-live-node).
+A Go test (`internal/config/addresses_test.go`) enforces the placeholder rule in
+`go test ./...` and `make check`, so a real address cannot be committed by
+accident.
 
 `discovery` (default on) scans the local network for router peers at startup
 and on a backoff timer. `ports` default to `[18080, 8081, 8082]`; `subnets` is

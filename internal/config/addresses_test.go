@@ -101,20 +101,8 @@ func TestTrackedFilesCarryNoRealAddresses(t *testing.T) {
 		t.Fatalf("walk: %v", err)
 	}
 	if len(findings) > 0 {
-		t.Fatalf("real private addresses in tracked files (use the 10.99.x / 203.0.113.x placeholders, and keep the real value in configs/local/<node>.yaml, which is gitignored):\n  %s",
+		t.Fatalf("real private addresses in tracked files (use the 10.99.x / 203.0.113.x placeholders in git):\n  %s",
 			strings.Join(findings, "\n  "))
-	}
-}
-
-// TestOverlayPathIsGitignored keeps the overlay contract honest: the overlay
-// directory must never be committable.
-func TestOverlayPathIsGitignored(t *testing.T) {
-	body, err := os.ReadFile(filepath.Join(repoRoot(t), ".gitignore"))
-	if err != nil {
-		t.Fatalf("read .gitignore: %v", err)
-	}
-	if !strings.Contains(string(body), "configs/local/") {
-		t.Fatal(".gitignore must ignore configs/local/ so a per-node overlay cannot be committed")
 	}
 }
 
