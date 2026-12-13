@@ -168,37 +168,81 @@ func mergeTokenStats(dst, src TokenStats) TokenStats {
 	}
 }
 
+// lenientNum decodes a JSON number or a numeric string such as "12". Any other
+// value (null, bool, object, junk string) decodes to 0 without an error, so one
+// mistyped counter does not drop its sibling fields.
+type lenientNum float64
+
+func (n *lenientNum) UnmarshalJSON(b []byte) error {
+	var f float64
+	if json.Unmarshal(b, &f) != nil {
+		var s string
+		if json.Unmarshal(b, &s) != nil {
+			return nil
+		}
+		var err error
+		if f, err = strconv.ParseFloat(strings.TrimSpace(s), 64); err != nil {
+			return nil
+		}
+	}
+	if math.IsNaN(f) || math.IsInf(f, 0) {
+		return nil
+	}
+	*n = lenientNum(f)
+	return nil
+}
+
+// lenientObj decodes a JSON object into V and leaves V nil for any other value,
+// so a mistyped "usage" or "timings" does not fail the whole payload.
+type lenientObj[T any] struct{ V *T }
+
+func (o *lenientObj[T]) UnmarshalJSON(b []byte) error {
+	if len(b) == 0 || b[0] != '{' {
+		return nil
+	}
+	var v T
+	if json.Unmarshal(b, &v) == nil {
+		o.V = &v
+	}
+	return nil
+}
+
+type usagePayload struct {
+	PromptTokens        lenientNum `json:"prompt_tokens"`
+	CompletionTokens    lenientNum `json:"completion_tokens"`
+	PromptTokensDetails lenientObj[struct {
+		CachedTokens lenientNum `json:"cached_tokens"`
+	}] `json:"prompt_tokens_details"`
+}
+
+type timingsPayload struct {
+	PromptN            lenientNum `json:"prompt_n"`
+	CacheN             lenientNum `json:"cache_n"`
+	PredictedN         lenientNum `json:"predicted_n"`
+	PromptPerSecond    lenientNum `json:"prompt_per_second"`
+	PredictedPerSecond lenientNum `json:"predicted_per_second"`
+	PromptMs           lenientNum `json:"prompt_ms"`
+	PredictedMs        lenientNum `json:"predicted_ms"`
+}
+
 // tokenStatsPayload is the subset of an OpenAI / llama.cpp response payload
-// that carries token counts and phase timings.
+// that carries token counts and phase timings. Fields decode leniently, like
+// the old map-based path: numeric strings count and mistyped fields read as 0.
 type tokenStatsPayload struct {
-	Usage *struct {
-		PromptTokens        float64 `json:"prompt_tokens"`
-		CompletionTokens    float64 `json:"completion_tokens"`
-		PromptTokensDetails *struct {
-			CachedTokens float64 `json:"cached_tokens"`
-		} `json:"prompt_tokens_details"`
-	} `json:"usage"`
-	Timings *struct {
-		PromptN            float64 `json:"prompt_n"`
-		CacheN             float64 `json:"cache_n"`
-		PredictedN         float64 `json:"predicted_n"`
-		PromptPerSecond    float64 `json:"prompt_per_second"`
-		PredictedPerSecond float64 `json:"predicted_per_second"`
-		PromptMs           float64 `json:"prompt_ms"`
-		PredictedMs        float64 `json:"predicted_ms"`
-	} `json:"timings"`
+	Usage   lenientObj[usagePayload]   `json:"usage"`
+	Timings lenientObj[timingsPayload] `json:"timings"`
 }
 
 func (p *tokenStatsPayload) toStats() TokenStats {
 	var s TokenStats
-	if u := p.Usage; u != nil {
+	if u := p.Usage.V; u != nil {
 		s.PromptTokens = int(u.PromptTokens)
 		s.CompletionTokens = int(u.CompletionTokens)
-		if u.PromptTokensDetails != nil {
-			s.CachedTokens = int(u.PromptTokensDetails.CachedTokens)
+		if d := u.PromptTokensDetails.V; d != nil {
+			s.CachedTokens = int(d.CachedTokens)
 		}
 	}
-	if t := p.Timings; t != nil {
+	if t := p.Timings.V; t != nil {
 		if s.PromptTokens == 0 {
 			// usage.prompt_tokens counts cache hits; prompt_n does not, so
 			// add cache_n back to keep one meaning for PromptTokens.
@@ -207,11 +251,11 @@ func (p *tokenStatsPayload) toStats() TokenStats {
 		if s.CompletionTokens == 0 {
 			s.CompletionTokens = int(t.PredictedN)
 		}
-		s.PromptPerSecond = t.PromptPerSecond
-		s.TokensPerSecond = t.PredictedPerSecond
-		s.PromptMs = t.PromptMs
+		s.PromptPerSecond = float64(t.PromptPerSecond)
+		s.TokensPerSecond = float64(t.PredictedPerSecond)
+		s.PromptMs = float64(t.PromptMs)
 		s.PromptEvalTokens = int(t.PromptN)
-		s.PredictedMs = t.PredictedMs
+		s.PredictedMs = float64(t.PredictedMs)
 		if cached := int(t.CacheN); cached != 0 {
 			s.CachedTokens = cached
 		}

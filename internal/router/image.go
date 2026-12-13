@@ -280,6 +280,9 @@ func (r *Router) proxyImage(w http.ResponseWriter, req *http.Request, t Target, 
 		if held.committed {
 			return
 		}
+		if attempt == maxImageRetries-1 {
+			r.logger.Warnf("%s: image retry cap (%d) reached; returning the last reply without After checks", model, maxImageRetries)
+		}
 	}
 	carryHeaders(held.Header(), carried)
 	held.commit()
