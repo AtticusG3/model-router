@@ -240,7 +240,7 @@ func imagePipelineFallback(*config.Stanza) bool { return true }
 // map. The map covers configured stanzas, so a copy that has not loaded the
 // model still reports how it would serve it.
 func (r *Router) peerImageCaption(name, modelID string) (caption string, reported bool) {
-	t := r.peers.Snapshot()[name]
+	t, _, _ := r.peers.Entry(name)
 	if t == nil {
 		return "", false
 	}
@@ -284,7 +284,7 @@ func (r *Router) peerEligible(name, modelID string) bool {
 }
 
 func (r *Router) peerSlotInfo(name, modelID string) (loaded, free, known bool) {
-	t := r.peers.Snapshot()[name]
+	t, _, _ := r.peers.Entry(name)
 	if t == nil {
 		return false, false, false
 	}
@@ -326,21 +326,12 @@ func (r *Router) peerFits(name string, vramMB int64) bool {
 	if vramMB <= 0 {
 		return false
 	}
-	if !r.peers.Fresh(name) {
-		return false
-	}
-	t := r.peers.Snapshot()[name]
-	if t == nil {
+	t, _, fresh := r.peers.Entry(name)
+	if !fresh || t == nil {
 		return false
 	}
 	for _, g := range t.GPUs {
-		evictable := g.FreeIfIdleEvictedMB
-		if evictable < g.FreeIfStaleEvictedMB {
-			evictable = g.FreeIfStaleEvictedMB
-		}
-		if evictable < g.FreeMB {
-			evictable = g.FreeMB
-		}
+		evictable := max(g.FreeIfIdleEvictedMB, g.FreeIfStaleEvictedMB, g.FreeMB)
 		if evictable >= vramMB {
 			return true
 		}

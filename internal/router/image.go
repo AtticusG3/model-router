@@ -9,9 +9,14 @@ import (
 	"net/http"
 	"slices"
 	"sync"
+	"sync/atomic"
 
 	"model-router/internal/config"
 )
+
+// maxImageRetries bounds pipeline After retries so a misbehaving hook cannot
+// loop infinitely against a backend.
+const maxImageRetries = 16
 
 // imageStep is one step of a stanza's image_pipeline. The serving node runs it
 // for requests from local clients and for requests proxied in from peers.
@@ -91,10 +96,10 @@ func imageNotesFrom(req *http.Request) []string {
 // body was read; a backend that answers early leaves it false.
 type originalImageBody struct {
 	body      []byte
-	bytes     int64
+	bytes     atomic.Int64
 	truncated bool
 	hasBody   bool
-	eof       bool
+	eof       atomic.Bool
 }
 
 type originalImageBodyKey struct{}
@@ -105,7 +110,7 @@ type originalImageBodyKey struct{}
 func captureOriginalImageBody(req *http.Request) (*originalImageBody, error) {
 	ob := &originalImageBody{}
 	if req.Body == nil || req.Body == http.NoBody {
-		ob.eof = true
+		ob.eof.Store(true)
 		return ob, nil
 	}
 	ob.hasBody = true
@@ -126,13 +131,13 @@ func captureOriginalImageBody(req *http.Request) (*originalImageBody, error) {
 		ob.truncated = true
 	} else {
 		// ReadAll stopped at the body's end, not at the capture cap.
-		ob.eof = true
+		ob.eof.Store(true)
 	}
 	old := req.Body
-	ob.bytes = int64(len(read))
+	ob.bytes.Store(int64(len(read)))
 	var rest io.Reader
 	if req.ContentLength > 0 {
-		ob.bytes = req.ContentLength
+		ob.bytes.Store(req.ContentLength)
 		rest = &countingReader{rc: old, eof: &ob.eof}
 	} else {
 		// A chunked upload has no total up front: count the rest as it passes.
@@ -146,17 +151,17 @@ func captureOriginalImageBody(req *http.Request) (*originalImageBody, error) {
 // records that the body reached its end.
 type countingReader struct {
 	rc  io.ReadCloser
-	n   *int64 // nil when the total came from Content-Length
-	eof *bool
+	n   *atomic.Int64 // nil when the total came from Content-Length
+	eof *atomic.Bool
 }
 
 func (c *countingReader) Read(p []byte) (int, error) {
 	n, err := c.rc.Read(p)
-	if c.n != nil {
-		*c.n += int64(n)
+	if c.n != nil && n > 0 {
+		c.n.Add(int64(n))
 	}
 	if err == io.EOF {
-		*c.eof = true
+		c.eof.Store(true)
 	}
 	return n, err
 }
@@ -181,11 +186,12 @@ func (r *Router) proxyImage(w http.ResponseWriter, req *http.Request, t Target, 
 		return
 	}
 	req = req.WithContext(context.WithValue(context.WithValue(req.Context(), originalImageBodyKey{}, clients), imageNotesKey{}, notes))
+	staged := http.Header{}
 	for _, st := range steps {
 		if st.Rewrite == nil {
 			continue
 		}
-		if err := st.Rewrite(req, w.Header(), notes); err != nil {
+		if err := st.Rewrite(req, staged, notes); err != nil {
 			var rej imageReject
 			if !errors.As(err, &rej) {
 				r.writeBodyError(w, req, err)
@@ -193,9 +199,7 @@ func (r *Router) proxyImage(w http.ResponseWriter, req *http.Request, t Target, 
 			}
 			// The sd-server shim's header name, so existing clients and logs still match.
 			w.Header().Set("X-SD-Shim", "reject")
-			w.Header().Set("Content-Type", "application/json")
-			w.WriteHeader(http.StatusBadRequest)
-			_ = json.NewEncoder(w).Encode(map[string]string{"error": string(rej)})
+			writeJSONStatus(w, http.StatusBadRequest, map[string]string{"error": string(rej)})
 			return
 		}
 	}
@@ -205,6 +209,9 @@ func (r *Router) proxyImage(w http.ResponseWriter, req *http.Request, t Target, 
 	if err != nil {
 		r.writeBodyError(w, req, err)
 		return
+	}
+	for k, v := range staged {
+		w.Header()[k] = v
 	}
 
 	// Warm the LoRA cache before a request that names one. sd-server starts
@@ -232,7 +239,7 @@ func (r *Router) proxyImage(w http.ResponseWriter, req *http.Request, t Target, 
 	// second Activity entry or inflight count for the discarded reply.
 	wrapped, done := r.beginProxy(w, req, model, target)
 	defer done()
-	send := func(dst *imageReply) {
+	send := func(dst *bufferedResponseWriter) {
 		if err := snap.install(req); err != nil {
 			http.Error(dst, "could not replay request body", http.StatusInternalServerError)
 			return
@@ -240,14 +247,14 @@ func (r *Router) proxyImage(w http.ResponseWriter, req *http.Request, t Target, 
 		r.proxyJobAwareWriter(dst, req, t, baseURL, model, target)
 	}
 
-	held := newImageReply(wrapped, maxImageBody)
+	held := newBufferedResponseWriter(wrapped, maxImageBody)
 	send(held)
 	if held.committed {
 		return
 	}
 	carried := http.Header{}
 	loraRetried := false
-	for {
+	for attempt := 0; attempt < maxImageRetries; attempt++ {
 		before := held.Header().Clone()
 		retry := false
 		for _, st := range steps {
@@ -299,11 +306,11 @@ func carryHeaders(h, added http.Header) {
 	}
 }
 
-// imageReply holds a backend reply back from the client so pipeline steps can
-// inspect it. Over max bytes it commits and streams the rest, so a large image
-// response is not buffered whole; a committed reply is not inspected.
-// shortcut: a reply larger than maxImageBody is passed through uninspected, add streaming inspection if a step needs it.
-type imageReply struct {
+// bufferedResponseWriter holds a backend reply back from the client so callers
+// can inspect or act on it (image pipeline retries, async job bookkeeping).
+// Over max bytes it commits and streams the rest; a committed reply is not
+// inspected.
+type bufferedResponseWriter struct {
 	dst       http.ResponseWriter
 	h         http.Header
 	code      int
@@ -313,13 +320,13 @@ type imageReply struct {
 	max       int
 }
 
-func newImageReply(dst http.ResponseWriter, max int) *imageReply {
-	return &imageReply{dst: dst, h: http.Header{}, max: max}
+func newBufferedResponseWriter(dst http.ResponseWriter, max int) *bufferedResponseWriter {
+	return &bufferedResponseWriter{dst: dst, h: http.Header{}, max: max}
 }
 
-func (h *imageReply) Header() http.Header { return h.h }
+func (h *bufferedResponseWriter) Header() http.Header { return h.h }
 
-func (h *imageReply) WriteHeader(code int) {
+func (h *bufferedResponseWriter) WriteHeader(code int) {
 	if code < 200 {
 		// A 100 Continue is not the final head: pass it through now.
 		h.dst.WriteHeader(code)
@@ -331,7 +338,7 @@ func (h *imageReply) WriteHeader(code int) {
 	h.code, h.wrote = code, true
 }
 
-func (h *imageReply) Write(p []byte) (int, error) {
+func (h *bufferedResponseWriter) Write(p []byte) (int, error) {
 	if h.committed {
 		return h.dst.Write(p)
 	}
@@ -345,26 +352,26 @@ func (h *imageReply) Write(p []byte) (int, error) {
 	return h.buf.Write(p)
 }
 
-func (h *imageReply) Flush() {
+func (h *bufferedResponseWriter) Flush() {
 	if h.committed {
 		_ = http.NewResponseController(h.dst).Flush()
 	}
 }
 
-func (h *imageReply) status() int {
+func (h *bufferedResponseWriter) status() int {
 	if h.code == 0 {
 		return http.StatusOK
 	}
 	return h.code
 }
 
-func (h *imageReply) reset() {
+func (h *bufferedResponseWriter) reset() {
 	h.h = http.Header{}
 	h.code, h.wrote, h.committed = 0, false, false
 	h.buf.Reset()
 }
 
-func (h *imageReply) commit() {
+func (h *bufferedResponseWriter) commit() {
 	if h.committed {
 		return
 	}

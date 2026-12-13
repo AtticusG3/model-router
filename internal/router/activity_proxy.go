@@ -331,8 +331,8 @@ func (r *Router) wrapProxy(w http.ResponseWriter, req *http.Request, model, targ
 		if isOriginal {
 			// A backend that answers before reading the upload leaves the rest
 			// unread, the same as the captureReader path below.
-			trunc := original.truncated || (!original.eof && original.hasBody)
-			r.recordProxy(req, rec, started, original.body, original.bytes, trunc, model, target)
+			trunc := original.truncated || (!original.eof.Load() && original.hasBody)
+			r.recordProxy(req, rec, started, original.body, original.bytes.Load(), trunc, model, target)
 			return
 		}
 		var reqBody []byte
