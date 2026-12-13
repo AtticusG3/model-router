@@ -62,9 +62,9 @@ type Router struct {
 	// imageSteps builds the steps a stanza's image_pipeline runs; tests swap it.
 	imageSteps func(*config.Stanza) []imageStep
 
-	// voiceMu serialises voice library writes so two uploads of one id cannot
-	// interleave their clip and sidecar.
-	voiceMu sync.Mutex
+	// voiceMu serialises voice library writes against reads so uploads and
+	// deletes cannot interleave their clip and sidecar.
+	voiceMu sync.RWMutex
 
 	// hub is the last good catalog.hub data by "<hub>:<repo>"; nil when off.
 	hub atomic.Pointer[map[string]hubEntry]

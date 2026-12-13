@@ -38,7 +38,7 @@ type Reloader struct {
 // apply receives each newly validated config; an error means it was not taken.
 func NewReloader(path string, current *Config, apply func(*Config) error, log Logger) *Reloader {
 	r := &Reloader{path: path, current: current, apply: apply, log: log}
-	r.baseline, _ = r.statOK()
+	r.baseline = r.stamp()
 	return r
 }
 
@@ -52,11 +52,12 @@ func (r *Reloader) Reload() error {
 	if err == nil {
 		err = r.apply(cfg)
 	}
+	now := time.Now()
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.lastAt = time.Now()
+	r.lastAt = now
 	if err != nil {
-		r.lastErr, r.lastErrAt = err.Error(), time.Now()
+		r.lastErr, r.lastErrAt = err.Error(), now
 		// Parse and apply errors name a line, field or model, never a value, so this is safe to log.
 		r.log.Errorf("config reload rejected, keeping running config: %v", err)
 		return err

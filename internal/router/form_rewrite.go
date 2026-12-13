@@ -3,7 +3,6 @@ package router
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -18,47 +17,6 @@ import (
 // re-streamed (a bad part header, no closing boundary). Part of it has already
 // gone upstream, so it cannot be resent as is; proxyTo answers 400, not 502.
 var errBadMultipart = errors.New("malformed multipart body")
-
-// rewriteJSONFields strips keys and sets top-level keys on a JSON object body.
-// A key ending in "?" in set is written only when absent. Non-JSON or
-// non-object bodies are left untouched.
-func rewriteJSONFields(req *http.Request, strip []string, set map[string]any) error {
-	if req.Body == nil || req.Body == http.NoBody {
-		return nil
-	}
-	if !strings.Contains(req.Header.Get("Content-Type"), "application/json") {
-		return nil
-	}
-	raw, err := io.ReadAll(req.Body)
-	req.Body.Close()
-	if err != nil {
-		return err
-	}
-	var obj map[string]any
-	if err := json.Unmarshal(raw, &obj); err != nil || obj == nil {
-		req.Body = io.NopCloser(bytes.NewReader(raw))
-		return nil
-	}
-	for _, k := range strip {
-		delete(obj, k)
-	}
-	for k, v := range set {
-		if bare, ifAbsent := strings.CutSuffix(k, "?"); ifAbsent {
-			if _, exists := obj[bare]; !exists {
-				obj[bare] = v
-			}
-			continue
-		}
-		obj[k] = v
-	}
-	out, err := json.Marshal(obj)
-	if err != nil {
-		return err
-	}
-	req.Body = io.NopCloser(bytes.NewReader(out))
-	req.ContentLength = int64(len(out))
-	return nil
-}
 
 // editFormField sets field to value in an application/x-www-form-urlencoded or
 // multipart/form-data request body; any other body is left alone. A multipart

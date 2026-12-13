@@ -2,7 +2,10 @@ package router
 
 import (
 	"fmt"
+	"maps"
+	"net/http"
 	"runtime"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -437,4 +440,75 @@ func (r *Router) BackendSummaries() []BackendSummary {
 		out = append(out, BackendSummary{ID: b.ID, Series: summariseBackendMetrics(b.Body)})
 	}
 	return out
+}
+
+func handleMetrics(r *Router) http.HandlerFunc {
+	return func(w http.ResponseWriter, req *http.Request) {
+		var sb strings.Builder
+		fmt.Fprintf(&sb, "# HELP model_router_up 1 if this process is serving\n")
+		fmt.Fprintf(&sb, "# TYPE model_router_up gauge\n")
+		fmt.Fprintf(&sb, "model_router_up{node=%q} 1\n", r.node)
+
+		fmt.Fprintf(&sb, "# HELP model_router_model_running 1 if the local backend is running\n")
+		fmt.Fprintf(&sb, "# TYPE model_router_model_running gauge\n")
+		fmt.Fprintf(&sb, "# HELP model_router_model_vram_mb stanza reservation in MB\n")
+		fmt.Fprintf(&sb, "# TYPE model_router_model_vram_mb gauge\n")
+		for _, ms := range r.LocalModelStatuses() {
+			if ms.Origin != "local" {
+				continue
+			}
+			running := 0
+			if ms.State == string(StateRunning) {
+				running = 1
+			}
+			fmt.Fprintf(&sb, "model_router_model_running{model=%q} %d\n", ms.ID, running)
+			fmt.Fprintf(&sb, "model_router_model_vram_mb{model=%q} %d\n", ms.ID, ms.VramMB)
+		}
+
+		fmt.Fprintf(&sb, "# HELP model_router_jobs_running async jobs holding a model loaded\n")
+		fmt.Fprintf(&sb, "# TYPE model_router_jobs_running gauge\n")
+		jobs := r.RunningJobs()
+		for _, id := range slices.Sorted(maps.Keys(jobs)) {
+			fmt.Fprintf(&sb, "model_router_jobs_running{model=%q} %d\n", id, jobs[id])
+		}
+
+		snap := r.TelemetrySnapshot()
+		fmt.Fprintf(&sb, "# HELP model_router_gpu_free_mb live nvidia-smi free VRAM\n")
+		fmt.Fprintf(&sb, "# TYPE model_router_gpu_free_mb gauge\n")
+		fmt.Fprintf(&sb, "# HELP model_router_gpu_total_mb GPU memory total\n")
+		fmt.Fprintf(&sb, "# TYPE model_router_gpu_total_mb gauge\n")
+		fmt.Fprintf(&sb, "# HELP model_router_gpu_free_if_stale_evicted_mb free plus stale-model reservations\n")
+		fmt.Fprintf(&sb, "# TYPE model_router_gpu_free_if_stale_evicted_mb gauge\n")
+		fmt.Fprintf(&sb, "# HELP model_router_gpu_free_if_idle_evicted_mb free plus all loaded-model reservations\n")
+		fmt.Fprintf(&sb, "# TYPE model_router_gpu_free_if_idle_evicted_mb gauge\n")
+		for _, g := range snap.GPUs {
+			fmt.Fprintf(&sb, "model_router_gpu_free_mb{gpu=%d} %d\n", g.Index, g.FreeMB)
+			fmt.Fprintf(&sb, "model_router_gpu_total_mb{gpu=%d} %d\n", g.Index, g.TotalMB)
+			fmt.Fprintf(&sb, "model_router_gpu_free_if_stale_evicted_mb{gpu=%d} %d\n", g.Index, g.FreeIfStaleEvictedMB)
+			fmt.Fprintf(&sb, "model_router_gpu_free_if_idle_evicted_mb{gpu=%d} %d\n", g.Index, g.FreeIfIdleEvictedMB)
+		}
+
+		fmt.Fprintf(&sb, "# HELP model_router_peer_fresh 1 if peer telemetry is within the stale window\n")
+		fmt.Fprintf(&sb, "# TYPE model_router_peer_fresh gauge\n")
+		for _, p := range r.PeerList() {
+			if p.Kind != "router" {
+				continue
+			}
+			fresh := 0
+			if r.peers.Fresh(p.Name) {
+				fresh = 1
+			}
+			fmt.Fprintf(&sb, "model_router_peer_fresh{peer=%q} %d\n", p.Name, fresh)
+		}
+
+		// Request counters, latency histograms and token totals. Kept in the
+		// same hand-rolled exposition as the gauges above so the binary stays
+		// dependency-free.
+		if r.metrics != nil {
+			sb.WriteString(r.metrics.Render(r.node))
+		}
+
+		w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
+		fmt.Fprint(w, sb.String())
+	}
 }
