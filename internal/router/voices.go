@@ -409,12 +409,12 @@ func (r *Router) injectLibraryVoice(req *http.Request, s *config.Stanza) error {
 		mode = s.CloneMode
 	}
 	if mode == config.CloneModeSpeakerRefB64 {
-		return applyFilters(req, nil, []string{"voice"}, map[string]any{
+		return rewriteJSONFields(req, []string{"voice"}, map[string]any{
 			"speaker_ref_b64": b64,
 			"lang?":           rec.Language,
 		})
 	}
-	return applyFilters(req, nil, []string{"voice"}, map[string]any{
+	return rewriteJSONFields(req, []string{"voice"}, map[string]any{
 		"ref_audio": "data:audio/wav;base64," + b64,
 		"ref_text":  rec.RefText,
 		"language?": rec.Language,

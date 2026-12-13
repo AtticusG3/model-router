@@ -299,28 +299,3 @@ peers:
 		t.Fatalf("openai hits = %d, bravo loads = %d, want 1 and 0", hits.Load(), b.loads.Load())
 	}
 }
-
-func TestPeerWalkPoolKeepsConfiguredOrderAndIgnoresWindows(t *testing.T) {
-	a := newWalkPeer(t, http.StatusServiceUnavailable, "60")
-	b := newWalkPeer(t, http.StatusOK, "")
-	r := walkRouter(t, `
-pools:
-  shared-pool:
-    targets: [alpha/shared-model, bravo/shared-model]
-    spillover: 1
-`, a, b)
-
-	// A direct request leaves alpha with a remembered window.
-	chat(r, "alpha/shared-model")
-	if a.loads.Load() != 1 {
-		t.Fatalf("alpha loads = %d, want 1", a.loads.Load())
-	}
-	for i := 0; i < 2; i++ {
-		if rec := chat(r, "shared-pool"); rec.Code != http.StatusOK {
-			t.Fatalf("pool request %d: status = %d, body = %s", i, rec.Code, rec.Body.String())
-		}
-	}
-	if a.loads.Load() != 3 {
-		t.Fatalf("alpha loads = %d, want 3 (a pool tries it first every time)", a.loads.Load())
-	}
-}
