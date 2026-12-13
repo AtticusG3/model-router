@@ -90,18 +90,6 @@ func TestMatchBodyField(t *testing.T) {
 	}
 }
 
-func TestMatchPool(t *testing.T) {
-	cfg := testConfig(t)
-	req := newReq("POST", "http://x/v1/chat/completions", "application/json", `{"model":"coding-pool","messages":[]}`)
-	ref, err := matchRequest(req, cfg, meshOf(cfg))
-	if err != nil {
-		t.Fatalf("match: %v", err)
-	}
-	if ref.Pool != "coding-pool" {
-		t.Errorf("pool = %q", ref.Pool)
-	}
-}
-
 func TestMatchPeerQualified(t *testing.T) {
 	cfg := testConfig(t)
 	req := newReq("POST", "http://x/v1/chat/completions", "application/json", `{"model":"digger/coding-model","messages":[]}`)
@@ -121,7 +109,7 @@ func TestMatchPeerAdvertisedUnqualified(t *testing.T) {
 	if err != nil {
 		t.Fatalf("match: %v", err)
 	}
-	if ref.Local != "" || ref.Pool != "" || ref.Peer != "" {
+	if ref.Local != "" || ref.Peer != "" {
 		t.Fatalf("want mesh raw-only ref, got %+v", ref)
 	}
 	if ref.Raw != "coding-model" {

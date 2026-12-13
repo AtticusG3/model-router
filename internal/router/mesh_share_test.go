@@ -130,15 +130,6 @@ stanzas:
     port: %d
     share: false
     aliases: [y-alias]
-    filters:
-      setParamsByID:
-        "${MODEL_ID}:high":
-          temperature: 0.1
-pools:
-  only-y:
-    targets: [y]
-  mixed:
-    targets: [y, x]
 `, backend(&xHits), backend(&yHits))))
 	if err != nil {
 		t.Fatalf("config: %v", err)
@@ -149,10 +140,8 @@ pools:
 	t.Cleanup(func() { _ = a.Unload("x"); _ = a.Unload("y") })
 	h := NewHandler(a, NewLogger(io.Discard, false))
 
-	for _, model := range []string{"only-y", "y:high", "y-alias"} {
-		if rec := peerChat(h, model, "bravo"); rec.Code != http.StatusNotFound || !bytes.Contains(rec.Body.Bytes(), []byte("model not shared")) {
-			t.Fatalf("peer asks for %s: %d %s, want 404 model not shared", model, rec.Code, rec.Body.String())
-		}
+	if rec := peerChat(h, "y-alias", "bravo"); rec.Code != http.StatusNotFound || !bytes.Contains(rec.Body.Bytes(), []byte("model not shared")) {
+		t.Fatalf("peer asks for y-alias: %d %s, want 404 model not shared", rec.Code, rec.Body.String())
 	}
 	req := httptest.NewRequest("GET", "/upstream/y/health", nil)
 	req.Header.Set("X-Model-Router-Peer", "bravo")
@@ -161,8 +150,8 @@ pools:
 	if rec.Code != http.StatusNotFound || !bytes.Contains(rec.Body.Bytes(), []byte("model not shared")) {
 		t.Fatalf("peer upstream y: %d %s, want 404 model not shared", rec.Code, rec.Body.String())
 	}
-	if rec := peerChat(h, "mixed", "bravo"); rec.Code != http.StatusOK || xHits.Load() != 1 {
-		t.Fatalf("peer asks for mixed: %d %s, x hits %d, want 200 from x", rec.Code, rec.Body.String(), xHits.Load())
+	if rec := peerChat(h, "x", "bravo"); rec.Code != http.StatusOK || xHits.Load() != 1 {
+		t.Fatalf("peer asks for x: %d %s, x hits %d, want 200 from x", rec.Code, rec.Body.String(), xHits.Load())
 	}
 	if n := yHits.Load(); n != 0 {
 		t.Fatalf("y backend got %d peer requests, want 0", n)
@@ -178,16 +167,16 @@ pools:
 		t.Fatalf("headerless load y: %d %s, want 200 (local load)", rec.Code, rec.Body.String())
 	}
 
-	if rec := peerChat(h, "only-y", ""); rec.Code != http.StatusOK || yHits.Load() != 1 {
-		t.Fatalf("local client only-y: %d %s, y hits %d, want 200 from y", rec.Code, rec.Body.String(), yHits.Load())
+	if rec := peerChat(h, "y", ""); rec.Code != http.StatusOK || yHits.Load() != 1 {
+		t.Fatalf("local client y: %d %s, y hits %d, want 200 from y", rec.Code, rec.Body.String(), yHits.Load())
 	}
 	if rec := peerChat(h, "y-alias", ""); rec.Code != http.StatusOK || yHits.Load() != 2 {
 		t.Fatalf("local client y-alias: %d %s, y hits %d, want 200 from y", rec.Code, rec.Body.String(), yHits.Load())
 	}
 
-	// Peers polling telemetry never see a request to y, by id, alias or
-	// filter id; the local Activity data still lists them.
-	for _, m := range []string{"y", "y-alias", "y:high", "x"} {
+	// Peers polling telemetry never see a request to y, by id or alias;
+	// the local Activity data still lists them.
+	for _, m := range []string{"y", "y-alias", "x"} {
 		a.activity.begin(InProgressEntry{Model: m, Prompt: "fictional prompt for " + m})
 	}
 	tel := a.TelemetrySnapshot()
@@ -210,7 +199,7 @@ pools:
 	if err := json.Unmarshal(rec.Body.Bytes(), &local); err != nil {
 		t.Fatalf("/_router/activity: %v", err)
 	}
-	if len(local.InProgress) != 4 || !slices.ContainsFunc(local.Entries, func(e ActivityEntry) bool { return e.Model != "x" }) {
+	if len(local.InProgress) != 3 || !slices.ContainsFunc(local.Entries, func(e ActivityEntry) bool { return e.Model != "x" }) {
 		t.Fatalf("local activity in progress = %+v, entries = %+v, want y rows kept", local.InProgress, local.Entries)
 	}
 }

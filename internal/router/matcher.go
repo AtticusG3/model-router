@@ -74,9 +74,8 @@ func matchTypeDefault(path string, cfg *config.Config) (ref ModelRef, err error,
 // ModelRef is a resolved model reference: local stanza, pool (compat),
 // peer-qualified "peer/model", or a mesh id (Raw only; peers advertise it).
 type ModelRef struct {
-	Raw    string // as requested, e.g. "coding-pool", "digger/coding-model"
+	Raw    string // as requested, e.g. "digger/coding-model"
 	Local  string // local stanza id ("" if not local)
-	Pool   string // pool name ("" if not a pool)
 	Peer   string // peer name ("" if not peer-qualified)
 	PeerID string // model id within the peer ("" if not peer-qualified)
 }
@@ -97,10 +96,6 @@ func resolveRef(raw string, cfg *config.Config) ModelRef {
 		ref.Local = raw
 		return ref
 	}
-	if cfg.Pool(raw) != nil {
-		ref.Pool = raw
-		return ref
-	}
 	if s := cfg.Alias(raw); s != nil {
 		ref.Local = s.ModelID
 		return ref
@@ -111,11 +106,10 @@ func resolveRef(raw string, cfg *config.Config) ModelRef {
 // matchRequest resolves an incoming request to a ModelRef.
 //
 // The body is read only as far as matching needs and the configured cap allows.
-// JSON and form bodies are read into memory (the filters rewrite them); a
-// multipart body is streamed after its model field is found, or spooled to a
-// temp file when the model part comes later. A body over the cap gets a 413
-// before any model is loaded. Model id extraction is one pass over those bytes
-// plus query/form keys:
+// JSON and form bodies are read into memory; a multipart body is streamed after
+// its model field is found, or spooled to a temp file when the model part comes
+// later. A body over the cap gets a 413 before any model is loaded. Model id
+// extraction is one pass over those bytes plus query/form keys:
 //  1. JSON body field named by each stanza's match.body_field (default
 //     "model"), or query "model" for GETs / form bodies. On multipart, a query
 //     "model" beats a model part past the first bodyPrefixBytes.
@@ -137,7 +131,7 @@ func matchRequest(r *http.Request, cfg *config.Config, advertised func(string) b
 	}
 	if m != "" {
 		ref := resolveRef(m, cfg)
-		if ref.Local == "" && ref.Pool == "" && ref.Peer == "" && !advertised(m) {
+		if ref.Local == "" && ref.Peer == "" && !advertised(m) {
 			mb.cleanup()
 			return ModelRef{}, fmt.Errorf("%w: %q", ErrNoModel, m)
 		}

@@ -298,11 +298,8 @@ func (r *Router) peerModelLoaded(id string) bool {
 // peerLoads reports whether a fresh router peer's telemetry lists id as
 // loaded.
 func (r *Router) peerLoads(name, id string) bool {
-	if !r.peers.Fresh(name) {
-		return false
-	}
-	t := r.peers.Snapshot()[name]
-	if t == nil {
+	t, _, fresh := r.peers.Entry(name)
+	if !fresh || t == nil {
 		return false
 	}
 	for _, lm := range t.LoadedModels {

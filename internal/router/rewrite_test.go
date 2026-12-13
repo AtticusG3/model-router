@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"io"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -11,6 +12,62 @@ import (
 
 	"model-router/internal/config"
 )
+
+// clipBytes is a fictional upload that contains CRLFs and dashes, so a part
+// that was re-encoded rather than copied would show.
+var clipBytes = bytes.Repeat([]byte("\r\n--RIFF\x00\xff fictional audio\r\n"), 8000)
+
+const transcriptionCT = "multipart/form-data; boundary=fictionalboundary"
+
+// transcriptionBody is a multipart form: the given fields, then a file part.
+func transcriptionBody(t *testing.T, fields ...[2]string) string {
+	t.Helper()
+	var buf bytes.Buffer
+	w := multipart.NewWriter(&buf)
+	if err := w.SetBoundary("fictionalboundary"); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range fields {
+		if err := w.WriteField(f[0], f[1]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fw, err := w.CreateFormFile("file", "clip.wav")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = fw.Write(clipBytes)
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return buf.String()
+}
+
+// formFields parses a multipart body sent with transcriptionCT into its field
+// values; it fails the test if the file part is not byte-identical.
+func formFields(t *testing.T, body string) map[string]string {
+	t.Helper()
+	got := map[string]string{}
+	mr := multipart.NewReader(strings.NewReader(body), "fictionalboundary")
+	for {
+		p, err := mr.NextRawPart()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			t.Fatalf("parse multipart: %v (body %.200q)", err, body)
+		}
+		b, _ := io.ReadAll(p)
+		if p.FileName() != "" {
+			if !bytes.Equal(b, clipBytes) {
+				t.Errorf("file part changed: %d bytes, want %d", len(b), len(clipBytes))
+			}
+			continue
+		}
+		got[p.FormName()] = string(b)
+	}
+	return got
+}
 
 func rewriteBody(t *testing.T, method, target, ct, body, newModel, field string) *http.Request {
 	t.Helper()
@@ -21,7 +78,7 @@ func rewriteBody(t *testing.T, method, target, ct, body, newModel, field string)
 	if ct != "" {
 		req.Header.Set("Content-Type", ct)
 	}
-	if err := rewriteBodyModel(req, newModel, field, config.Filters{}); err != nil {
+	if err := rewriteBodyModel(req, newModel, field); err != nil {
 		t.Fatalf("rewrite: %v", err)
 	}
 	return req

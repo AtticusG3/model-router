@@ -20,10 +20,9 @@ type Logger interface {
 // and only a valid result reaches the apply hook. An invalid file, or an
 // apply that fails, leaves the running config alone and is recorded for the UI.
 type Reloader struct {
-	path    string
-	overlay string // untracked per-node overlay merged over path (#195)
-	apply   func(*Config) error
-	log     Logger
+	path  string
+	apply func(*Config) error
+	log   Logger
 
 	baseline fileStamp // the file as loaded; the watch starts here, not whenever the goroutine first runs
 
@@ -38,14 +37,8 @@ type Reloader struct {
 // NewReloader returns a reloader for path. current is the running config;
 // apply receives each newly validated config; an error means it was not taken.
 func NewReloader(path string, current *Config, apply func(*Config) error, log Logger) *Reloader {
-	return NewReloaderWithOverlay(path, "", current, apply, log)
-}
-
-// NewReloaderWithOverlay is NewReloader with an untracked overlay merged over
-// the tracked file on every reload. An empty overlay keeps the plain behaviour.
-func NewReloaderWithOverlay(path, overlay string, current *Config, apply func(*Config) error, log Logger) *Reloader {
-	r := &Reloader{path: path, overlay: overlay, current: current, apply: apply, log: log}
-	r.baseline, _ = r.statOK()
+	r := &Reloader{path: path, current: current, apply: apply, log: log}
+	r.baseline = r.stamp()
 	return r
 }
 
@@ -55,15 +48,16 @@ func NewReloaderWithOverlay(path, overlay string, current *Config, apply func(*C
 func (r *Reloader) Reload() error {
 	r.run.Lock()
 	defer r.run.Unlock()
-	cfg, err := LoadWithOverlay(r.path, r.overlay)
+	cfg, err := Load(r.path)
 	if err == nil {
 		err = r.apply(cfg)
 	}
+	now := time.Now()
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.lastAt = time.Now()
+	r.lastAt = now
 	if err != nil {
-		r.lastErr, r.lastErrAt = err.Error(), time.Now()
+		r.lastErr, r.lastErrAt = err.Error(), now
 		// Parse and apply errors name a line, field or model, never a value, so this is safe to log.
 		r.log.Errorf("config reload rejected, keeping running config: %v", err)
 		return err
