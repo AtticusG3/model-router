@@ -71,11 +71,11 @@ func inferHFRepo(cmd string) string {
 }
 
 // hubRepos is a row's Hugging Face and ModelScope repo ids. The Hugging Face
-// id is the stanza's, then the metadata file's, then one read from the command
-// line. The ModelScope id is the stanza's, or the Hugging Face id when
-// catalog.modelscope_fallback is on. Ids that are not owner/name are dropped.
-func hubRepos(c config.Catalog, md *metadataFile, id string, s *config.Stanza) (hf, ms string) {
-	hf = cmp.Or(s.HFRepo, md.model(id).HFRepo, inferHFRepo(s.Command))
+// id is the stanza's, then one read from the command line. The ModelScope id is
+// the stanza's, or the Hugging Face id when catalog.modelscope_fallback is on.
+// Ids that are not owner/name are dropped.
+func hubRepos(c config.Catalog, id string, s *config.Stanza) (hf, ms string) {
+	hf = cmp.Or(s.HFRepo, inferHFRepo(s.Command))
 	if !repoIDRe.MatchString(hf) {
 		hf = ""
 	}
@@ -91,8 +91,8 @@ func hubRepos(c config.Catalog, md *metadataFile, id string, s *config.Stanza) (
 
 // hubData is a row's hub data and the repo link to show: Hugging Face data
 // first, then ModelScope. With no data (or the hub off), it links the known repo.
-func (r *Router) hubData(c config.Catalog, md *metadataFile, id string, s *config.Stanza) (h hubInfo, hub, link string) {
-	hf, ms := hubRepos(c, md, id, s)
+func (r *Router) hubData(c config.Catalog, id string, s *config.Stanza) (h hubInfo, hub, link string) {
+	hf, ms := hubRepos(c, id, s)
 	var cache map[string]hubEntry
 	if p := r.hub.Load(); p != nil {
 		cache = *p
@@ -123,10 +123,10 @@ func remoteStanza(t *Telemetry, id string) *config.Stanza {
 
 // localHFRepos is each local stanza's Hugging Face repo id, advertised to peers.
 func (r *Router) localHFRepos() map[string]string {
-	cfg, md := r.cfg(), r.meta.Load()
+	cfg := r.cfg()
 	out := map[string]string{}
 	for _, id := range cfg.StanzaIDs() {
-		if hf, _ := hubRepos(cfg.Catalog, md, id, cfg.Stanza(id)); hf != "" {
+		if hf, _ := hubRepos(cfg.Catalog, id, cfg.Stanza(id)); hf != "" {
 			out[id] = hf
 		}
 	}
@@ -266,7 +266,7 @@ func fetchModelScope(ctx context.Context, c config.Catalog, repo string) (hubInf
 // hubTargets is each distinct (Hugging Face, ModelScope) repo pair in the
 // catalog: local stanzas, then peer rows by the hf_repo the peer advertises.
 func (r *Router) hubTargets(c config.Catalog) [][2]string {
-	cfg, md := r.cfg(), r.meta.Load()
+	cfg := r.cfg()
 	seen := map[[2]string]bool{}
 	var out [][2]string
 	add := func(hf, ms string) {
@@ -277,12 +277,12 @@ func (r *Router) hubTargets(c config.Catalog) [][2]string {
 		}
 	}
 	for _, id := range cfg.StanzaIDs() {
-		add(hubRepos(c, md, id, cfg.Stanza(id)))
+		add(hubRepos(c, id, cfg.Stanza(id)))
 	}
 	for _, p := range r.PeerList() {
 		t, _, _ := r.peers.Entry(p.Name)
 		for _, m := range r.peerModels(p) {
-			add(hubRepos(c, md, m, remoteStanza(t, m)))
+			add(hubRepos(c, m, remoteStanza(t, m)))
 		}
 	}
 	return out

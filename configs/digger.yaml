@@ -88,6 +88,3 @@ peers:
   - name: gareths-homelab
     kind: router
     base_url: http://203.0.113.44:8081
-  - name: nugget
-    kind: router
-    base_url: http://10.99.0.62:8081

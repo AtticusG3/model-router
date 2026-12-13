@@ -32,11 +32,6 @@ stanzas:
     api_type: image
     match:
       path_prefix: /sdapi/v1
-pools:
-  coding-pool:
-    strategy: spillover
-    targets: [agents-a1]
-    spillover: 1
 peers:
   - name: digger
     kind: router
@@ -85,9 +80,6 @@ func TestParse(t *testing.T) {
 	// Lookups.
 	if cfg.Stanza("agents-a1") == nil {
 		t.Error("stanza lookup failed")
-	}
-	if cfg.Pool("coding-pool") == nil {
-		t.Error("pool lookup failed")
 	}
 	if cfg.Peer("digger") == nil {
 		t.Error("peer lookup failed")
@@ -362,46 +354,6 @@ func TestParseRejectsInvalidCatalog(t *testing.T) {
 		want string
 	}{
 		{
-			name: "unknown pool target",
-			raw: `
-stanzas:
-  - model_id: a
-    command: "x"
-pools:
-  p:
-    targets: [missing]
-`,
-			want: `unknown target "missing"`,
-		},
-		{
-			name: "unknown pool peer target",
-			raw: `
-stanzas:
-  - model_id: a
-    command: "x"
-pools:
-  p:
-    targets: [ghost/model]
-`,
-			want: `unknown target "ghost/model"`,
-		},
-		{
-			name: "pool target not advertised by peer",
-			raw: `
-stanzas:
-  - model_id: a
-    command: "x"
-peers:
-  - name: digger
-    base_url: http://127.0.0.1:9
-    models: [coding-model]
-pools:
-  p:
-    targets: [digger/nope]
-`,
-			want: `unknown target "digger/nope"`,
-		},
-		{
 			name: "missing preload id",
 			raw: `
 stanzas:
@@ -445,19 +397,6 @@ stanzas:
       path_default: true
 `,
 			want: `duplicate path_default for prefix "/sdapi/v1"`,
-		},
-		{
-			name: "alias pool collision",
-			raw: `
-stanzas:
-  - model_id: a
-    command: "x"
-    aliases: [coding-pool]
-pools:
-  coding-pool:
-    targets: [a]
-`,
-			want: `alias "coding-pool" collides with a pool`,
 		},
 	}
 	for _, tt := range tests {
@@ -655,28 +594,9 @@ stanzas:
 	}
 }
 
-func TestParseRejectsBadFilters(t *testing.T) {
-	tests := []struct{ name, raw, want string }{
-		{"strip model", "stanzas:\n  - {model_id: a, command: x, filters: {stripParams: [model]}}\n", `cannot strip or set "model"`},
-		{"set model", "stanzas:\n  - {model_id: a, command: x, filters: {setParams: {model: b}}}\n", `cannot strip or set "model"`},
-		{"set model if absent", "stanzas:\n  - {model_id: a, command: x, filters: {setParams: {\"model?\": b}}}\n", `cannot strip or set "model"`},
-		{"set model by id", "stanzas:\n  - {model_id: a, command: x, filters: {setParamsByID: {\"a:hi\": {model: b}}}}\n", `cannot strip or set "model"`},
-		{"strip custom body field", "stanzas:\n  - {model_id: a, command: x, match: {body_field: name}, filters: {stripParams: [name]}}\n", `cannot strip or set "name"`},
-		{"peer strips model", "peers:\n  - {name: p, base_url: \"http://127.0.0.1:9\", filters: {stripParams: [model]}}\n", `cannot strip or set "model"`},
-		{"peer by id", "peers:\n  - {name: p, base_url: \"http://127.0.0.1:9\", filters: {setParamsByID: {x: {a: 1}}}}\n", "only valid on stanzas"},
-		{"empty key", "stanzas:\n  - {model_id: a, command: x, filters: {stripParams: [\"?\"]}}\n", "empty parameter name"},
-		{"id collides", "stanzas:\n  - {model_id: a, command: x, filters: {setParamsByID: {b: {t: 1}}}}\n  - {model_id: b, command: x}\n", `id "b" collides`},
-		{"id has hash", "stanzas:\n  - {model_id: a, command: x, filters: {setParamsByID: {\"a#2\": {t: 1}}}}\n", "contains '#'"},
-		{"rename from model", "stanzas:\n  - {model_id: a, command: x, filters: {renameParams: {model: m}}}\n", `cannot strip or set "model"`},
-		{"rename to model", "stanzas:\n  - {model_id: a, command: x, filters: {renameParams: {name: model}}}\n", `cannot strip or set "model"`},
-		{"path_rewrite no slash", "stanzas:\n  - {model_id: a, command: x, path_rewrite: [{from: /v1/audio/speech, to: tts}]}\n", "must both start with /"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if _, err := Parse([]byte(tt.raw)); err == nil || !strings.Contains(err.Error(), tt.want) {
-				t.Fatalf("err = %v, want %q", err, tt.want)
-			}
-		})
+func TestParseRejectsBadPathRewrite(t *testing.T) {
+	if _, err := Parse([]byte("stanzas:\n  - {model_id: a, command: x, path_rewrite: [{from: /v1/audio/speech, to: tts}]}\n")); err == nil || !strings.Contains(err.Error(), "must both start with /") {
+		t.Fatalf("err = %v, want %q", err, "must both start with /")
 	}
 }
 
@@ -689,7 +609,7 @@ func TestLaunchEqualIgnoresEverythingButTheLaunch(t *testing.T) {
 		return cfg.Stanza("a")
 	}
 	base := stanza("idle_ttl_seconds: 10, env: [K=1]")
-	for _, same := range []string{"idle_ttl_seconds: 99, env: [K=1]", "env: [K=1], slots: 4, filters: {stripParams: [top_k]}", "env: [K=1], hold_seconds: 30, vram_mb: 8000"} {
+	for _, same := range []string{"idle_ttl_seconds: 99, env: [K=1]", "env: [K=1], slots: 4", "env: [K=1], hold_seconds: 30, vram_mb: 8000"} {
 		if !base.LaunchEqual(stanza(same)) {
 			t.Errorf("%q: launch reported changed", same)
 		}
@@ -701,16 +621,6 @@ func TestLaunchEqualIgnoresEverythingButTheLaunch(t *testing.T) {
 	other.Command = "srv --port {port} --flag"
 	if base.LaunchEqual(other) {
 		t.Error("command change not seen")
-	}
-}
-
-func TestFilterIDsExpandModelID(t *testing.T) {
-	cfg, err := Parse([]byte("stanzas:\n  - {model_id: a, command: x, filters: {setParamsByID: {\"${MODEL_ID}:high\": {t: 1}}}}\n"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if cfg.Alias("a:high") != cfg.Stanza("a") || cfg.Stanza("a").FilterIDs()[0] != "a:high" {
-		t.Error("a:high does not resolve to stanza a")
 	}
 }
 

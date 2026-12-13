@@ -361,7 +361,6 @@ stanzas:
     hf_repo: briaai/Fibo-2.0-edit-turbo
     aliases: [fibo-2.0, fibo-edit-turbo]
     command: >
-      /opt/ai/bin/sd-router-shim {port} --
       /opt/ai/bin/sd-server
       --diffusion-model /srv/dev-disk-by-uuid-abf69297-f944-4276-b8b1-5ef03fcdc8e8/sd-cpp-models/fibo-2.0/fibo2_edit_turbo_int8_convrot.safetensors
       --llm /srv/dev-disk-by-uuid-abf69297-f944-4276-b8b1-5ef03fcdc8e8/sd-cpp-models/flux3-klein/Qwen3VL-4B-Instruct-Q4_K_M.gguf
@@ -370,6 +369,7 @@ stanzas:
       --mmap --max-vram 12 --rng cuda --vae-tiling --fa --offload-to-cpu
       --sampling-method euler --steps 4 --cfg-scale 1.0 --seed -1
       -W 1024 -H 1024
+      --listen-ip 127.0.0.1 --listen-port {port}
     vram_mb: 12000
     device: 0
     spin_up_seconds: 120
@@ -378,7 +378,7 @@ stanzas:
       caption: fibo-2.0
       enhancer: {model: qwen38-flash-next, timeout_seconds: 45}
     match: {path_prefix: /sdapi/v1}
-    health_check: /health
+    health_check: /sdapi/v1/sd-models
     idle_ttl_seconds: 300
     unlisted: false
     port: 5830

@@ -1,6 +1,6 @@
 # Model Router: SPEC
 
-> **Last reviewed:** 2026-11-25
+> **Last reviewed:** 2026-12-13
 
 Internal tool. Not a public repo. Replaces llama-swap fleet-wide (Nomad, Buster,
 Nugget, Digger, Gareth's homelab). One static binary, same build on every node.
@@ -62,17 +62,13 @@ per node.
 Aliases are other ids that resolve to that stanza (legacy client names such
 as `coding-pool` or `daily-driver`). They are not separate catalog rows.
 
-Pools are a compatibility spillover list for clients that still POST a
-selector id. They are not catalog names and they are not listed in
-`/v1/models` or the operator UI.
-
 `unlisted` is accepted so old llama-swap configs still parse. The catalog
 lists every local stanza anyway.
 
 ## What runs in the binary
 
 1. **Stanza catalog**: the local YAML, listing every model this node can run, plus
-   pools, peers, and preload.
+   peers and preload.
 2. **Process supervisor**: spawns, health-polls, restarts, and stops one
    backend process per instance.
 3. **GPU poller**: `nvidia-smi` only (no pynvml, so the binary stays
@@ -95,30 +91,12 @@ One file per node (`-config`, default `/opt/ai/config/model-router.yaml`).
 (default hostname). `-check` validates and prints the derived catalog,
 including extra-instance ports, then exits.
 
-### Per-node overlay (`-overlay`)
+### Placeholder addresses in git
 
 Tracked configs carry **placeholder addresses**: the LAN /24 as `10.99.0.x`,
-tailnet hosts as `203.0.113.x`, last octet preserved. The real per-node values
-(peer `base_url`s, `discovery.subnets`/`exclude`, `security.trusted_proxies` and
-`security.api_keys`) live in an untracked overlay:
-
-```
-<config dir>/local/<node>.yaml      default; <node> is -node or the hostname
--overlay <path>                     explicit file
-```
-
-Merge semantics: deep merge over the parsed YAML document; maps merge key by
-key, lists and scalars in the overlay replace the base value. `peers` is a list,
-so an overlay that names peers replaces the whole list. A missing overlay is not
-an error (a fresh checkout runs on placeholders alone); an overlay that exists
-but fails to parse or validate **is** an error and the load is refused, never a
-silent fallback to the tracked file. The same merge runs on every reload
-(SIGHUP, file watch, `POST /_router/reload`), so editing either file reloads
-correctly. `-check` prints `overlay: <path>` when one is merged.
-
-Rationale for load-time rather than deploy-time: the live stanza flow (patch
-`/opt/ai/config/model-router.yaml`, restart) is unchanged, no new install step
-exists, and a config copied from `configs/` can never carry a real address.
+tailnet hosts as `203.0.113.x`, last octet preserved. Production nodes run a
+real-address `/opt/ai/config/model-router.yaml`, and `internal/config/addresses_test.go`
+ensures real private addresses are never committed to git.
 
 ```yaml
 listen: 0.0.0.0:18080
@@ -147,8 +125,6 @@ catalog:                  # see "Catalog metadata" under Operator UI; all option
   hub_token_env: HF_TOKEN # name of an env var only; its value goes to Hugging Face only and is never logged
   hub_refresh_seconds: 86400
   cache_file: ""          # e.g. /var/lib/model-router/hub-metadata.json; empty = memory only
-  metadata_url: ""        # optional hand-kept override file; empty = none
-  refresh_seconds: 3600   # metadata_url refresh; default 3600
 
 stanzas:
   - model_id: qwopus-27b-fusion
@@ -164,9 +140,9 @@ stanzas:
     spin_up_seconds: 60    # 0 = default 60
     api_type: chat         # see api_type below; empty means chat
     capabilities: [vision] # optional: vision, video_in, audio_in, audio_out, tools, reasoning; video: duration, resolution, seed
-    family: qwen           # optional: catalog family icon; default is the metadata file, then a guess from the id, then the name
-    params: 27B            # optional: catalog parameter count; wins over the metadata file and the hub
-    owner: Example Labs    # optional: catalog owner; default is the metadata file, then the hub, then the family's owner
+    family: qwen           # optional: catalog family icon; default is a guess from the id, then the name
+    params: 27B            # optional: catalog parameter count; wins over the hub
+    owner: Example Labs    # optional: catalog owner; default is the hub, then the family's owner
     hf_repo: Example-Org/Qwopus-27B-GGUF  # optional: Hugging Face repo for catalog.hub
     modelscope_repo: ""    # optional: ModelScope repo for catalog.hub
     match:
@@ -207,12 +183,6 @@ stanzas:
     vram_mb: 17000
     api_type: decision
     decision_style: systemone  # decision only; systemone (the default) is the one value
-
-pools:
-  embed-pool:
-    strategy: spillover    # the only strategy
-    targets: [qwen3-embedding-4b, digger/qwen3-embedding-4b]
-    spillover: 0           # 0 = local target's slots, or 1 for a peer
 
 peers:
   - name: digger
@@ -493,25 +463,13 @@ media response (`audio/*`, `video/*`, `application/octet-stream`) is flushed per
 chunk and never captured as text; its Activity row keeps the content type,
 byte count and a body hash prefix (see Operator UI for the speech player).
 
-`filters` (on a stanza or a peer): `renameParams` moves a field to the name
-the backend takes (`{ref_audio: speaker_ref_b64}`), `stripParams` drops
-top-level fields, `setParams` sets them (a key ending in `?` only fills a field
-the client omitted), and a stanza's `setParamsByID` mints alias ids with their
-own set. Renames run first, so strip and set use the backend's names. They
-apply to JSON object bodies and to the fields of
-`application/x-www-form-urlencoded` and `multipart/form-data` bodies. A rename
-may move a file part (`{file: audio}`); strip and set never touch one. In a
-form, a non-string value is sent as its JSON text (`0`, `true`). `model` and
-the `body_field` cannot be filtered or renamed.
-
 `path_rewrite` (stanza only) sends a request to the backend's own route:
 `[{from: /v1/audio/speech, to: /tts}]` maps a path starting with `from` to `to`
 plus the rest of the path. The first matching `from` wins, so
 `/v1/audio/speech/batch` needs its own entry before the shorter one if it
 should not become `/tts/batch`. Both sides must start with `/`. Matching,
 Activity rows and metrics keep the client's path; only the proxied request
-changes. Filters and `path_rewrite` are the shared mechanism for audio
-backends that need a different path or field names.
+changes.
 
 `clone_mode` (a speech stanza only) is the reference shape the router uses for
 a library voice: `ref_audio` (the default) sends a `data:audio/wav;base64,...`
@@ -543,7 +501,7 @@ gets 400, not a 502.
      (`model`, plus any stanza `body_field`).
    - Form and multipart: the `model` field, then the query.
    - GET: query `model`.
-   - If that id is a local stanza, an alias, a pool, `peer/model`, or a bare
+   - If that id is a local stanza, an alias, `peer/model`, or a bare
      id some peer lists, it wins over path matching.
    - Otherwise `path_prefix`: the `path_default` stanza for that prefix, or
      the first stanza in config order.
@@ -552,29 +510,20 @@ gets 400, not a 502.
    - Anything else is `404` with `no model id could be identified`.
 3. Resolve the id:
    - Local stanza or alias → this node.
-   - Pool → spillover, targets in order. A target is eligible while its
-     in-flight count is under the spillover cap and it is running or can
-     start (local), or the peer is eligible (below).
    - `peer/model` → that peer, if its configured `models` list or the
-     `catalog` in its cached telemetry contains the id. A `peer/model` pool
-     target is checked at config load and reload against the configured
-     `models` list only, so the model must be listed there or the config
-     fails with `pool ... unknown target`.
+     `catalog` in its cached telemetry contains the id.
    - Bare id that only a peer lists → mesh pick (below).
 4. **Local.** If the request arrived from another router
    (`X-Model-Router-Peer`), it stays here. No spill back. A stanza with
    `share: false` answers such a request (and a peer's `POST /_router/load`
    or `/upstream/{model_id}`) with `404 model not shared`, whether it is named
-   by id, alias or filter-set id. A pool named in such a request skips its
-   `share: false` members; a pool with only unshared members answers
-   `404 model not shared`. A router on 2252e2b or earlier does not send
+   by id or alias. A router on 2252e2b or earlier does not send
    `X-Model-Router-Peer` on its `POST /_router/load`, so that load counts as
    a local client's and loads the model (possibly evicting another); only
    its proxied request after that gets `404`. Upgrade every caller, or drop
    the model from their `peers[].models`, before setting `share: false`.
-   - If this node cannot serve it now, try a spill first: later targets of
-     any pool that names this model, then a peer that lists the same
-     `model_id`.
+   - If this node cannot serve it now, try a spill first: a peer that lists the
+     same `model_id`.
    - Prefer a running instance with a free slot, then a starting one. If
      every copy is at its slot cap, start another copy only when
      `max_instances` allows and a GPU fits that copy without evicting
@@ -715,9 +664,8 @@ measured limits are in `docs/research/tts-backends.md`.
   backend at once. A request over the cap waits at the router for a free slot,
   up to `admit_timeout_seconds` (one budget with any wait for GPU room), then
   gets `503` with `Retry-After`. Other api_types still queue on the backend.
-- **Other routes and field names.** `path_rewrite` and `filters.renameParams`
-  (see Config) fit a backend that serves speech on its own path or takes
-  other field names.
+- **Other routes.** `path_rewrite` (see Config) fits a backend that serves
+  speech on its own path.
 
 Example stanza for the 24 GB card, from `docs/research/tts-backends.md` §6.1
 with the command shortened (see the research note for the real flags):
@@ -742,12 +690,10 @@ with the command shortened (see the research note for the real flags):
     port: 5933
 ```
 
-A backend that serves the API on its own route and field names adds, for
-example:
+A backend that serves the API on its own route adds, for example:
 
 ```yaml
     path_rewrite: [{from: /v1/audio/speech, to: /tts}]
-    filters: {renameParams: {ref_audio: speaker_ref_b64, language: lang}}
 ```
 
 ## Async jobs
@@ -1296,34 +1242,18 @@ logs one warning per repo for the run of failures and retries with backoff
 the last good data (with each repo's fetch time) so a restart with no
 network still shows it. Unknown or missing fields are ignored.
 
-`catalog.metadata_url` is an optional hand-kept override: one JSON file served
-from any URL; see `configs/model-metadata.example.json`:
-
-```json
-{"families": {"qwen": {"name": "Qwen", "owner": "Alibaba", "homepage": "https://...", "icon_url": "https://..."}},
- "models": [{"match": "qwen3-*", "family": "qwen", "owner": "...", "params": "4B", "licence": "Apache-2.0",
-             "context_length": 32768, "modality": "text", "hf_repo": "..."}]}
-```
-
-`match` is a model id or a glob (`*`, `?`, `[...]`); the first matching entry
-wins, so list exact ids before globs. `homepage` is accepted but not shown
-yet. The router fetches the file in the background at startup and every
-`refresh_seconds`, with the same failure handling as hub lookups (backoff up
-to `refresh_seconds`).
-
-Each field is taken from the stanza first, then the metadata file, then the
-hub, then the built-in family table. `/_router/status` and `/v1/models` rows
-carry `family` and `info`: `icon_url`, `owner`, `params`, `licence`,
-`context_length`, `modality`, `hub` and `hub_url` (a link to
-`https://huggingface.co/<id>` or `https://modelscope.cn/models/<id>`, shown
-as "from Hugging Face" / "from ModelScope" whenever a repo id is known), plus
-what the local command line shows: `quant` (from a `--model` GGUF name) and
-`context_length` (from `--ctx-size`) for non-image models, `size` (`-W`/`-H`)
-and `steps` for image models. The catalog draws `icon_url` only as an `<img>`
-and only when it is an http(s), relative or `data:image/` URL, and the hub
-link only when it passes the same check. Remote rows have no stanza here:
-they get the metadata file and the `hf_repo` the peer advertises in its
-telemetry (`hf_repos`).
+Each field is taken from the stanza first, then the hub, then the built-in
+family table. `/_router/status` and `/v1/models` rows carry `family` and `info`:
+`icon_url`, `owner`, `params`, `licence`, `context_length`, `modality`, `hub`
+and `hub_url` (a link to `https://huggingface.co/<id>` or
+`https://modelscope.cn/models/<id>`, shown as "from Hugging Face" / "from
+ModelScope" whenever a repo id is known), plus what the local command line
+shows: `quant` (from a `--model` GGUF name) and `context_length` (from
+`--ctx-size`) for non-image models, `size` (`-W`/`-H`) and `steps` for image
+models. The catalog draws `icon_url` only as an `<img>` and only when it is an
+http(s), relative or `data:image/` URL, and the hub link only when it passes the
+same check. Remote rows have no stanza here: they use the `hf_repo` the peer
+advertises in its telemetry (`hf_repos`).
 
 ## Still out of scope
 

@@ -2,7 +2,7 @@
 
 # model-router docs
 
-> **Type:** Reference (index) · **Audience:** everyone · **Last reviewed:** 2026-11-25 · **Owner:** @kevyn
+> **Type:** Reference (index) · **Audience:** everyone · **Last reviewed:** 2026-12-13 · **Owner:** @kevyn
 
 ## Start here
 
@@ -51,15 +51,16 @@ Legend: 🟢 current · 🟡 needs review · 🔴 known wrong · 🔵 planned
 
 | Section | Page | Type | Status | Last reviewed |
 |---|---|---|---|---|
-| Repo root | [README](../README.md) | Reference | 🟢 current | 2026-11-25 |
-| Repo root | [SPEC](../SPEC.md) | Explanation | 🟢 current | 2026-11-25 |
+| Repo root | [README](../README.md) | Reference | 🟢 current | 2026-12-13 |
+| Repo root | [SPEC](../SPEC.md) | Explanation | 🟢 current | 2026-12-13 |
 | Repo root | [PLAN](../PLAN.md) | Explanation | 🟡 needs review (hardware table predates the 2026-11-22 fleet) | 2026-11-22 |
 | Repo root | [Glossary](../GLOSSARY.md) | Reference | 🟢 current | n/a |
-| Repo root | [CHANGELOG](../CHANGELOG.md) | Reference | 🟢 current | 2026-11-22 |
-| Operations | [Deploy README](../deploy/README.md) | How-to | 🟢 current | 2026-11-22 |
-| Operations | [Swap-over procedure](../deploy/swap-over.md) | How-to | 🟢 current | 2026-11-22 |
+| Repo root | [CHANGELOG](../CHANGELOG.md) | Reference | 🟢 current | 2026-12-13 |
+| Operations | [Deploy README](../deploy/README.md) | How-to | 🟢 current | 2026-12-13 |
+| Operations | [Swap-over procedure](../deploy/swap-over.md) | How-to | 🟢 current | 2026-12-13 |
 | Operations | [Backends](../deploy/backends.md) | Reference | 🟢 current | n/a |
 | Operations | [Z-Image PE patch for sd-server](../third_party/stable-diffusion.cpp/README.md) | How-to | 🟢 current | 2026-11-22 |
+| Operations | [Archive](../archive/README.md) | Reference | 🟢 current | 2026-12-13 |
 | Playground | [Playground guides](playground/README.md) | Reference | 🟢 current | 2026-11-22 |
 | Playground | [Edit and outpaint an image](playground/image-editing.md) | How-to | 🟢 current | 2026-11-22 |
 | Playground | [Use the mic and camera](playground/mic-and-camera.md) | How-to | 🟢 current | 2026-11-22 |
@@ -82,7 +83,7 @@ Legend: 🟢 current · 🟡 needs review · 🔴 known wrong · 🔵 planned
 | Research | [Fibo 2.0 prompt style](research/fibo-2.0-prompt-style.md) | Explanation | 🟢 current (read 2026-11-22) | 2026-11-22 |
 | Research | [FLUX.3 Klein prompt style](research/flux3-klein-prompt-style.md) | Explanation | 🟢 current (read 2026-11-22) | 2026-11-22 |
 | Research | [Qwen-Image 2.1 prompt style](research/qwen-image-2.1-prompt-style.md) | Explanation | 🟢 current (read 2026-11-22) | 2026-11-22 |
-| Research | [Decision models](research/decision-models.md) | Explanation | 🟡 current (read 2026-11-25), smoke test not run | 2026-11-25 |
+| Research | [Decision models](research/decision-models.md) | Explanation | 🟢 current (smoke test passed on buster) | 2026-11-26 |
 | Agent setup | [Issue tracker](agents/issue-tracker.md) | Reference | 🟢 current | 2026-11-22 |
 | Agent setup | [Triage labels](agents/triage-labels.md) | Reference | 🟢 current | 2026-11-22 |
 | Agent setup | [Domain docs](agents/domain.md) | Reference | 🟢 current | 2026-11-22 |

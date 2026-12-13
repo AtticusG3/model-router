@@ -53,6 +53,16 @@ func (r reservation) usedOn(gpu int) int64 {
 	return 0
 }
 
+func (r reservation) eachGPU(fn func(gpu int, mb int64)) {
+	if len(r.perGPU) > 0 {
+		for gpu, mb := range r.perGPU {
+			fn(gpu, mb)
+		}
+		return
+	}
+	fn(r.gpuIndex, r.vramMB)
+}
+
 func NewLedger() *Ledger {
 	return &Ledger{reservations: map[string]reservation{}, pending: map[int]int64{}}
 }
@@ -100,13 +110,7 @@ func (l *Ledger) usageLocked(drop map[string]bool) (used, credit map[int]int64) 
 		if drop[id] {
 			target = credit
 		}
-		if len(r.perGPU) > 0 {
-			for gpu, mb := range r.perGPU {
-				target[gpu] += mb
-			}
-			continue
-		}
-		target[r.gpuIndex] += r.vramMB
+		r.eachGPU(func(gpu int, mb int64) { target[gpu] += mb })
 	}
 	return used, credit
 }
@@ -269,30 +273,19 @@ func splitVRAM(total int64, idxs []int, caps []int64) map[int]int64 {
 			capSum += c
 		}
 	}
-	if capSum <= 0 || total <= 0 {
-		each := total / int64(len(idxs))
-		var assigned int64
-		for i, idx := range idxs {
-			if i == len(idxs)-1 {
-				shares[idx] = total - assigned
-				break
-			}
-			shares[idx] = each
-			assigned += each
-		}
-		return shares
-	}
+	even := capSum <= 0 || total <= 0
 	var assigned int64
 	for i, idx := range idxs {
 		if i == len(idxs)-1 {
 			shares[idx] = total - assigned
 			break
 		}
-		c := int64(0)
-		if i < len(caps) && caps[i] > 0 {
-			c = caps[i]
+		var n int64
+		if even {
+			n = total / int64(len(idxs))
+		} else if i < len(caps) && caps[i] > 0 {
+			n = total * caps[i] / capSum
 		}
-		n := total * c / capSum
 		shares[idx] = n
 		assigned += n
 	}
@@ -320,6 +313,40 @@ func (l *Ledger) splitFitLocked(s *config.Stanza, used, credit map[int]int64) (m
 	return shares, true
 }
 
+// planAdmitLocked decides whether key/s can be admitted under l.mu, returning
+// the chosen GPU index and reservation to record (store=true) when admitted.
+// only >= 0 restricts single-GPU placement to that GPU; drop lists reservations
+// treated as already unloaded.
+func (l *Ledger) planAdmitLocked(key string, s *config.Stanza, only int, drop map[string]bool) (gpu int, res reservation, store, ok bool) {
+	if r, exists := l.reservations[key]; exists {
+		// Already reserved (e.g. concurrent load for the same instance).
+		return r.gpuIndex, r, false, true
+	}
+	if s.CPUOnly() {
+		// A CPU-only backend holds no VRAM and never lands on a card.
+		return -1, reservation{}, false, true
+	}
+	if len(l.gpus) == 0 {
+		// No GPU telemetry yet: allow a zero-vram stanza optimistically; a
+		// positive vram_mb is refused until the first successful poll.
+		return -1, reservation{}, false, s.VramMB <= 0
+	}
+	used, credit := l.usageLocked(drop)
+	if splitPlacement(s) {
+		shares, fits := l.splitFitLocked(s, used, credit)
+		if !fits {
+			return -1, reservation{}, false, false
+		}
+		idx := deviceIndex(s.Device)
+		return idx, reservation{gpuIndex: idx, vramMB: s.VramMB, perGPU: shares}, true, true
+	}
+	ranked := l.rankLocked(key, s, used, credit, only)
+	if len(ranked) == 0 {
+		return -1, reservation{}, false, false
+	}
+	return ranked[0], reservation{gpuIndex: ranked[0], vramMB: s.VramMB}, true, true
+}
+
 // Reserve attempts to admit instance key of stanza s: finds a GPU whose
 // remaining VRAM fits and records the reservation. Returns the chosen GPU
 // index and true on success. Keep the reservation until Unload or failed
@@ -327,35 +354,11 @@ func (l *Ledger) splitFitLocked(s *config.Stanza, used, credit map[int]int64) (m
 func (l *Ledger) Reserve(key string, s *config.Stanza) (int, bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if r, exists := l.reservations[key]; exists {
-		// Already reserved (e.g. concurrent load for the same instance).
-		return r.gpuIndex, true
+	gpu, res, store, ok := l.planAdmitLocked(key, s, -1, nil)
+	if ok && store {
+		l.reservations[key] = res
 	}
-	if s.CPUOnly() {
-		// A CPU-only backend holds no VRAM and never lands on a card.
-		return -1, true
-	}
-	if len(l.gpus) == 0 {
-		// No GPU telemetry yet: allow a zero-vram stanza optimistically; a
-		// positive vram_mb is refused until the first successful poll.
-		return -1, s.VramMB <= 0
-	}
-	used, credit := l.usageLocked(nil)
-	if splitPlacement(s) {
-		shares, ok := l.splitFitLocked(s, used, credit)
-		if !ok {
-			return -1, false
-		}
-		idx := deviceIndex(s.Device)
-		l.reservations[key] = reservation{gpuIndex: idx, vramMB: s.VramMB, perGPU: shares}
-		return idx, true
-	}
-	ranked := l.rankLocked(key, s, used, credit, -1)
-	if len(ranked) == 0 {
-		return -1, false
-	}
-	l.reservations[key] = reservation{gpuIndex: ranked[0], vramMB: s.VramMB}
-	return ranked[0], true
+	return gpu, ok
 }
 
 // CanAdmit reports whether instance key could be admitted right now, without
@@ -388,21 +391,8 @@ func (l *Ledger) canAdmitOn(key string, s *config.Stanza, only int, evict []stri
 	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if _, exists := l.reservations[key]; exists {
-		return true
-	}
-	if s.CPUOnly() {
-		return true
-	}
-	if len(l.gpus) == 0 {
-		return s.VramMB <= 0
-	}
-	used, credit := l.usageLocked(drop)
-	if splitPlacement(s) {
-		_, ok := l.splitFitLocked(s, used, credit)
-		return ok
-	}
-	return len(l.rankLocked(key, s, used, credit, only)) > 0
+	_, _, _, ok := l.planAdmitLocked(key, s, only, drop)
+	return ok
 }
 
 // occupantsOnGPU returns other reserved instance keys on gpu, largest first.
@@ -461,17 +451,11 @@ func (l *Ledger) reservationUsed(key string) map[int]int64 {
 		return nil
 	}
 	out := map[int]int64{}
-	if len(r.perGPU) > 0 {
-		for gpu, mb := range r.perGPU {
-			if mb > 0 {
-				out[gpu] = mb
-			}
+	r.eachGPU(func(gpu int, mb int64) {
+		if gpu >= 0 && mb > 0 {
+			out[gpu] = mb
 		}
-		return out
-	}
-	if r.gpuIndex >= 0 && r.vramMB > 0 {
-		out[r.gpuIndex] = r.vramMB
-	}
+	})
 	return out
 }
 
