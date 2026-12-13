@@ -1,7 +1,6 @@
 package router
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -80,7 +79,7 @@ func (r *Router) proxyJobAwareWriter(w http.ResponseWriter, req *http.Request, t
 	// The job outlives the submitting client, so its submit must too: a client
 	// that drops mid-submit must not leave a job running that nothing holds.
 	req = req.WithContext(context.WithoutCancel(req.Context()))
-	hw := &holdBackWriter{ResponseWriter: w}
+	hw := newBufferedResponseWriter(w, maxJobSubmitBody)
 	adapter := r.videoJobAdapter(t)
 	switch {
 	case adapter == "":
@@ -90,7 +89,7 @@ func (r *Router) proxyJobAwareWriter(w http.ResponseWriter, req *http.Request, t
 	default:
 		r.sdcppCreate(hw, req, baseURL, model)
 	}
-	if !hw.pass && hw.status()/100 == 2 {
+	if !hw.committed && hw.status()/100 == 2 {
 		var v struct {
 			ID string `json:"id"`
 		}
@@ -98,7 +97,7 @@ func (r *Router) proxyJobAwareWriter(w http.ResponseWriter, req *http.Request, t
 			r.recordJob(&job{id: v.ID, coll: coll, model: model, target: target, tgt: t, base: baseURL, code: hw.status(), created: time.Now()})
 		}
 	}
-	hw.release()
+	hw.commit()
 }
 
 // recordJob adds j to the table, takes its occupancy slot and starts watching
@@ -286,24 +285,27 @@ func (r *Router) serveJob(w http.ResponseWriter, req *http.Request, id string) {
 	} else {
 		req.Header.Set("X-Model-Router-Peer", r.node)
 	}
-	if adapter := r.videoJobAdapter(j.tgt); adapter == config.JobAdapterSDCpp {
-		if req.Method == http.MethodDelete {
-			// Hold the answer until the job is ended and this request's own
-			// slot is freed: a client that checks occupancy the instant DELETE
-			// returns must not see the cancelled job still holding its model.
-			hw := &holdBackWriter{ResponseWriter: w}
-			if r.serveSDCppFollow(hw, req, j.base, j.model, id) {
-				r.endJob(j, "cancelled")
-				r.mu.Lock()
-				if r.jobs[id] == j {
-					delete(r.jobs, id)
-				}
-				r.mu.Unlock()
-			}
-			releaseHold()
-			hw.release()
-			return
+	isSDCpp := r.videoJobAdapter(j.tgt) == config.JobAdapterSDCpp
+	if req.Method == http.MethodDelete {
+		// Hold the answer until the job is ended and this request's own
+		// slot is freed: a client that checks occupancy the instant DELETE
+		// returns must not see the cancelled job still holding its model.
+		hw := newBufferedResponseWriter(w, maxJobSubmitBody)
+		cancelled := false
+		if isSDCpp {
+			cancelled = r.serveSDCppFollow(hw, req, j.base, j.model, id)
+		} else {
+			r.proxyTo(hw, req, j.base, j.model, j.target)
+			cancelled = !hw.committed && hw.status()/100 == 2
 		}
+		if cancelled {
+			r.cancelJob(j, id)
+		}
+		releaseHold()
+		hw.commit()
+		return
+	}
+	if isSDCpp {
 		r.serveSDCppFollow(w, req, j.base, j.model, id)
 		return
 	}
@@ -311,21 +313,16 @@ func (r *Router) serveJob(w http.ResponseWriter, req *http.Request, id string) {
 		r.proxyJobAware(w, req, j.tgt, j.base, j.model, j.target)
 		return
 	}
-	if req.Method != http.MethodDelete {
-		r.proxyTo(w, req, j.base, j.model, j.target)
-		return
+	r.proxyTo(w, req, j.base, j.model, j.target)
+}
+
+func (r *Router) cancelJob(j *job, id string) {
+	r.endJob(j, "cancelled")
+	r.mu.Lock()
+	if r.jobs[id] == j {
+		delete(r.jobs, id)
 	}
-	hw := &holdBackWriter{ResponseWriter: w}
-	r.proxyTo(hw, req, j.base, j.model, j.target)
-	if !hw.pass && hw.status()/100 == 2 {
-		r.endJob(j, "cancelled")
-		r.mu.Lock()
-		if r.jobs[id] == j {
-			delete(r.jobs, id)
-		}
-		r.mu.Unlock()
-	}
-	hw.release()
+	r.mu.Unlock()
 }
 
 // RunningJobs counts jobs still holding a model, by model id.
@@ -339,58 +336,4 @@ func (r *Router) RunningJobs() map[string]int {
 		}
 	}
 	return out
-}
-
-// holdBackWriter keeps a small response from the client until the router has
-// acted on it (recorded the job, or ended it on DELETE). A body over
-// maxJobSubmitBody is released and the rest passes straight through.
-type holdBackWriter struct {
-	http.ResponseWriter
-	code int
-	buf  bytes.Buffer
-	pass bool
-}
-
-func (h *holdBackWriter) WriteHeader(code int) {
-	switch {
-	case h.pass || code < 200: // interim heads go straight out
-		h.ResponseWriter.WriteHeader(code)
-	case h.code == 0:
-		h.code = code
-	}
-}
-
-func (h *holdBackWriter) Write(p []byte) (int, error) {
-	if h.pass {
-		return h.ResponseWriter.Write(p)
-	}
-	h.buf.Write(p)
-	if h.buf.Len() > maxJobSubmitBody {
-		h.release()
-	}
-	return len(p), nil
-}
-
-// Flush is a no-op while holding back: flushing would send the head early.
-func (h *holdBackWriter) Flush() {
-	if h.pass {
-		_ = http.NewResponseController(h.ResponseWriter).Flush()
-	}
-}
-
-func (h *holdBackWriter) status() int {
-	if h.code == 0 {
-		return http.StatusOK
-	}
-	return h.code
-}
-
-// release sends the held head and body, then passes everything through.
-func (h *holdBackWriter) release() {
-	if h.pass {
-		return
-	}
-	h.pass = true
-	h.ResponseWriter.WriteHeader(h.status())
-	_, _ = h.ResponseWriter.Write(h.buf.Bytes())
 }

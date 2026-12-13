@@ -202,31 +202,29 @@ A backend ticket runs this script on the node and pastes the `PASS` line.
 **The repo copy is not byte-identical to the live config, by design (#195).**
 Tracked `configs/<node>.yaml` carries placeholder addresses only (LAN as
 `10.99.0.x`, tailnet as `203.0.113.x`, last octet preserved). The real per-node
-values live in `/opt/ai/config/local/<node>.yaml`, which is untracked (and
-`configs/local/` is gitignored) and is merged over the tracked file at load time.
+values live directly in each node's `/opt/ai/config/model-router.yaml`, while
+the tracked `configs/<node>.yaml` carries placeholder addresses (`10.99.0.x`
+and `203.0.113.x`) so real LAN/tailnet IPs are never committed to git.
 
-Stanzas are the exception that keeps the old advice: a **stanza** patch goes into
-the live `/opt/ai/config/model-router.yaml` first and then into
-`configs/<node>.yaml` (with placeholder addresses), because stanzas are the same
-on every node and carry no real addresses.
+A **stanza** patch goes into the live `/opt/ai/config/model-router.yaml` first
+and then into `configs/<node>.yaml` (with placeholder addresses), because
+stanzas carry no real node addresses.
 
-Refreshing from live: use the splitter, never a bare `cp`:
+Refreshing from live: never run a bare `cp /opt/ai/config/model-router.yaml
+configs/<node>.yaml` (it puts real addresses back into git, which
+`internal/config/addresses_test.go` rejects). Instead, copy the stanza changes
+and validate both files:
 
 ```bash
-# writes configs/local/<node>.yaml (real values) and configs/<node>.yaml (scrubbed)
-deploy/overlay-split.py --node <node> /opt/ai/config/model-router.yaml
+# validate the tracked placeholder config
+./build/model-router -check -config configs/<node>.yaml
 
-# proves the tracked file has no real address; also runs in go test ./...
-deploy/overlay-split.py --node <node> --check configs/<node>.yaml
-
-# validate what the node will actually load (tracked + overlay)
-./build/model-router -check -config configs/<node>.yaml \
-  --overlay configs/local/<node>.yaml        # prints `overlay: <path>`
+# validate the live config on the node
+/opt/ai/bin/model-router -check -config /opt/ai/config/model-router.yaml
 ```
 
-A bare `cp /opt/ai/config/model-router.yaml configs/<node>.yaml` is now a bug:
-it puts real addresses back into git, which is what #184/#195 removed. The
-`internal/config` guard test fails the build if one gets committed.
+The `internal/config` guard test (`go test ./...`) fails the build if a real
+private address is committed into any tracked file.
 
 ## 8. Decision models
 

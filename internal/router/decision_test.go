@@ -352,7 +352,7 @@ func TestDecisionSystemOneShape(t *testing.T) {
 	}
 }
 
-// A bad envelope sent through a pool or to a peer-qualified id is a 400 too,
+// A bad envelope sent to a local id or a peer-qualified id is a 400 too,
 // before anything loads: no local spawn, and the peer is never asked to load.
 func TestDecisionBadEnvelopeEveryRoute(t *testing.T) {
 	var peerHits atomic.Int32
@@ -360,9 +360,6 @@ func TestDecisionBadEnvelopeEveryRoute(t *testing.T) {
 	defer peer.Close()
 	kev := newKevBackend(http.StatusOK, kevReply)
 	r, h := speechNode(t, "stanzas:"+kevStanza("")+`
-pools:
-  dpool:
-    targets: [kev-9b]
 peers:
   - name: alpha
     kind: router
@@ -371,7 +368,7 @@ peers:
 	r.cfg().Peer("alpha").BaseURL = peer.URL
 	var spawned atomic.Int32
 	r.spawn = func(string, []string) (Proc, error) { spawned.Add(1); return newFakeProc(), nil }
-	for _, model := range []string{"dpool", "alpha/kev-9b"} {
+	for _, model := range []string{"kev-9b", "alpha/kev-9b"} {
 		rec := postDecision(h, `{"model":"`+model+`","questions":{"q":{"type":"noul"}}}`, "application/json")
 		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), model) || !strings.Contains(rec.Body.String(), "state") {
 			t.Errorf("%s: status %d body %q, want 400 naming %s and state", model, rec.Code, rec.Body.String(), model)

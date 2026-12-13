@@ -161,11 +161,4 @@ func TestHandlerUpstreamRedirects(t *testing.T) {
 	if rec.Code != http.StatusNotFound || !strings.Contains(rec.Body.String(), "unknown local model") {
 		t.Fatalf("/upstream/not-a-model/: status=%d body=%s", rec.Code, rec.Body.String())
 	}
-
-	req = httptest.NewRequest("GET", "/upstream/coding-pool/", nil)
-	rec = httptest.NewRecorder()
-	h.ServeHTTP(rec, req)
-	if rec.Code != http.StatusNotFound {
-		t.Fatalf("/upstream/coding-pool/: status=%d body=%s", rec.Code, rec.Body.String())
-	}
 }

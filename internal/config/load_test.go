@@ -20,8 +20,8 @@ func TestLoadSmokeConfigA(t *testing.T) {
 	if p.BaseURL != "http://127.0.0.1:18100" {
 		t.Errorf("base_url = %q", p.BaseURL)
 	}
-	if cfg.Stanza("agents-a1") == nil || cfg.Pool("coding-pool") == nil {
-		t.Error("stanza/pool lookup failed")
+	if cfg.Stanza("agents-a1") == nil || cfg.Alias("coding-pool") == nil {
+		t.Error("stanza/alias lookup failed")
 	}
 }
 
