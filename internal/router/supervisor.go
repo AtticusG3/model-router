@@ -55,8 +55,7 @@ type Managed struct {
 	loraMu     sync.Mutex
 	loraWarmed bool
 
-	stopCh   chan struct{}
-	stopOnce sync.Once
+	stopCh chan struct{}
 	// waitDone is closed by the single Wait owner (watch) when the process exits.
 	waitDone chan struct{}
 	// startWait is closed when the in-flight Start attempt finishes. Joiners block on it.
@@ -194,7 +193,6 @@ func (m *Managed) Start() (int, error) {
 	m.state = StateStarting
 	m.gpuIdx = -1
 	m.stopCh = make(chan struct{})
-	m.stopOnce = sync.Once{}
 	m.proc = nil
 	m.waitDone = nil
 	m.progress, m.hasProgress = 0, false
@@ -294,6 +292,10 @@ func (m *Managed) Start() (int, error) {
 
 	now := time.Now()
 	m.mu.Lock()
+	if m.state == StateStopping {
+		m.mu.Unlock()
+		return -1, m.fail(fmt.Errorf("stopped during start for %s", m.id))
+	}
 	m.state = StateRunning
 	m.lastUsed = now
 	m.readyAt = now
@@ -435,6 +437,7 @@ func (m *Managed) watch() {
 	m.mu.Lock()
 	proc := m.proc
 	waitDone := m.waitDone
+	stopCh := m.stopCh
 	m.mu.Unlock()
 	if proc == nil {
 		return
@@ -446,7 +449,9 @@ func (m *Managed) watch() {
 
 	m.mu.Lock()
 	wasRunning := m.state == StateRunning
-	m.state = StateStopped
+	if wasRunning || m.state == StateStopping {
+		m.state = StateStopped
+	}
 	m.mu.Unlock()
 
 	if !wasRunning || m.shuttingDown() {
@@ -459,7 +464,7 @@ func (m *Managed) watch() {
 	backoff := time.Second
 	for {
 		select {
-		case <-m.stopCh:
+		case <-stopCh:
 			return
 		case <-m.shutdown:
 			return
@@ -492,8 +497,14 @@ func (m *Managed) Stop() {
 }
 
 func (m *Managed) stop() {
-	m.stopOnce.Do(func() { close(m.stopCh) })
 	m.mu.Lock()
+	if m.stopCh != nil {
+		select {
+		case <-m.stopCh:
+		default:
+			close(m.stopCh)
+		}
+	}
 	proc := m.proc
 	waitDone := m.waitDone
 	m.state = StateStopping

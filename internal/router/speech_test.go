@@ -215,7 +215,8 @@ func TestVoicesModelLessGoesToTypeDefault(t *testing.T) {
 }
 
 // A model-less request reaches the type default, and that stanza's
-// path_rewrite and renameParams put it on the backend's own path and field.
+// path_rewrite puts the request on the backend's own path while Activity keeps
+// the route the client asked for.
 func TestSpeechPathRewriteReachesBackendPath(t *testing.T) {
 	got := make(chan string, 1)
 	backend := http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
@@ -228,14 +229,13 @@ func TestSpeechPathRewriteReachesBackendPath(t *testing.T) {
 		_, _ = io.WriteString(w, "RIFF")
 	})
 	r, h := speechNode(t, "stanzas:"+speechStanza("tts-native", `
-    path_rewrite: [{from: /v1/audio/speech, to: /tts}]
-    filters: {renameParams: {ref_audio: speaker_ref_b64}}`), backend)
+    path_rewrite: [{from: /v1/audio/speech, to: /tts}]`), backend)
 
 	rec := serve(h, "POST", "/v1/audio/speech", `{"input":"hi","ref_audio":"QUJD"}`)
 	if rec.Code != http.StatusOK || rec.Body.String() != "RIFF" {
 		t.Fatalf("status %d body %q", rec.Code, rec.Body.String())
 	}
-	if g := <-got; g != `/tts {"input":"hi","speaker_ref_b64":"QUJD"}` {
+	if g := <-got; g != `/tts {"input":"hi","ref_audio":"QUJD"}` {
 		t.Fatalf("backend got %q", g)
 	}
 	// The activity row keeps the route the client asked for.

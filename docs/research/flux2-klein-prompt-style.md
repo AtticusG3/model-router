@@ -2,10 +2,10 @@
 
 # FLUX.2 Klein prompt style
 
-> **Type:** Explanation · **Audience:** maintainers · **Last reviewed:** 2026-11-22
+> **Type:** Explanation · **Audience:** maintainers · **Last reviewed:** 2026-12-13
 
 Date of reading: 2026-11-22. Part of #204, issue #209. Feeds the
-`flux2-klein` prompt profile (`internal/router/imageprompt_flux2_klein.go`).
+`flux2-klein` prompt profile (`internal/router/prompts/flux2-klein.txt`).
 
 This page records how FLUX.2 [klein] wants to be prompted. Every claim links
 to its source. A claim that could not be confirmed from Black Forest Labs'
@@ -139,7 +139,7 @@ Enhanced prompt:
 A white stone lighthouse stands on a rocky headland above a choppy grey-green sea, waves breaking white against the dark rocks below. A long canvas banner strung between two poles at the base of the tower reads "HARBOUR DAYS" in bold navy capitals on a cream background. The lighthouse sits slightly left of centre in a square frame, with the rugged coastline running away to the right and a few gulls in the sky. Low late-afternoon sun from the left rakes across the stone and casts long warm shadows over the rocks. Style: crisp documentary photograph. Mood: bright and festive.
 ```
 
-This pair is the fixture in `internal/router/imageprompt_flux2_klein_test.go`,
+This pair is the fixture in `internal/router/imageprompt_prose_test.go`,
 which also covers the verbatim fallback, `enhance_prompt: false` and img2img.
 
 ## 4. What the profile does

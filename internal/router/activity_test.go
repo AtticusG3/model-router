@@ -43,6 +43,48 @@ func TestParseTokenStatsSSE(t *testing.T) {
 	}
 }
 
+func TestParseTokenStatsQuotedNumbers(t *testing.T) {
+	body := []byte(`{"usage":{"prompt_tokens":"26","completion_tokens":" 128 ","prompt_tokens_details":{"cached_tokens":"10"}},"timings":{"prompt_n":"26","predicted_n":"128","prompt_per_second":"410.5","predicted_per_second":"123.4","prompt_ms":"18.2","predicted_ms":"900"}}`)
+	s := parseTokenStats(body, "application/json")
+	if s.PromptTokens != 26 || s.CompletionTokens != 128 || s.CachedTokens != 10 {
+		t.Fatalf("tokens = %+v", s)
+	}
+	if s.PromptPerSecond != 410.5 || s.TokensPerSecond != 123.4 || s.PromptMs != 18.2 || s.PredictedMs != 900 || s.PromptEvalTokens != 26 {
+		t.Fatalf("timings = %+v", s)
+	}
+}
+
+func TestParseTokenStatsMistypedFieldKeepsSiblings(t *testing.T) {
+	body := []byte(`{"usage":{"prompt_tokens":{"x":1},"completion_tokens":128,"prompt_tokens_details":"n/a"},"timings":{"prompt_n":null,"cache_n":true,"predicted_n":"lots","prompt_per_second":[1],"predicted_per_second":123.4,"prompt_ms":"NaN","predicted_ms":900}}`)
+	s := parseTokenStats(body, "application/json")
+	want := TokenStats{CompletionTokens: 128, TokensPerSecond: 123.4, PredictedMs: 900}
+	if s != want {
+		t.Fatalf("stats = %+v, want %+v", s, want)
+	}
+}
+
+func TestParseTokenStatsMistypedObjects(t *testing.T) {
+	body := []byte(`{"usage":"none","timings":{"prompt_n":12,"cache_n":3,"predicted_n":8}}`)
+	s := parseTokenStats(body, "application/json")
+	if s.PromptTokens != 15 || s.CompletionTokens != 8 || s.CachedTokens != 3 {
+		t.Fatalf("tokens = %+v", s)
+	}
+	body = []byte(`{"usage":{"prompt_tokens":5,"completion_tokens":"7"},"timings":42}`)
+	if s := parseTokenStats(body, "application/json"); s.PromptTokens != 5 || s.CompletionTokens != 7 {
+		t.Fatalf("tokens = %+v", s)
+	}
+}
+
+func TestParseTokenStatsSSEQuotedNumbers(t *testing.T) {
+	body := []byte("data: {\"choices\":[{\"delta\":{\"content\":\"hi\"}}]}\n\n" +
+		"data: {\"timings\":{\"predicted_per_second\":\"99.5\",\"cache_n\":null},\"usage\":{\"prompt_tokens\":\"12\",\"completion_tokens\":8}}\n\n" +
+		"data: [DONE]\n")
+	s := parseTokenStats(body, "text/event-stream")
+	if s.PromptTokens != 12 || s.CompletionTokens != 8 || s.TokensPerSecond != 99.5 {
+		t.Fatalf("stats = %+v", s)
+	}
+}
+
 func TestCopyHeaderMapRedactsSecrets(t *testing.T) {
 	h := http.Header{}
 	h.Set("Authorization", "Bearer secret")

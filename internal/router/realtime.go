@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -237,4 +238,165 @@ func readFirstText(r io.Reader, limit uint64) ([]byte, error) {
 			return nil, io.EOF
 		}
 	}
+}
+
+// wsConn is the client side of a proxied websocket session. It counts frames
+// each way for the Activity row and never holds a payload.
+type wsConn struct {
+	net.Conn
+	r       io.Reader
+	mu      sync.Mutex
+	in, out wsFrames
+	code    int
+	wmu     sync.Mutex // orders proxy writes with goAway's close frame
+	ending  bool       // goAway waits for the frame in flight to finish
+	ended   bool       // the close frame is out; later writes are refused
+}
+
+func (c *wsConn) Read(p []byte) (int, error) {
+	n, err := c.r.Read(p)
+	c.note(&c.in, p[:n])
+	return n, err
+}
+
+func (c *wsConn) Write(p []byte) (int, error) {
+	c.wmu.Lock()
+	defer c.wmu.Unlock()
+	if c.ended {
+		return 0, net.ErrClosed
+	}
+	n, err := c.Conn.Write(p)
+	c.note(&c.out, p[:n])
+	if c.ending {
+		c.sendGoingAway()
+	}
+	return n, err
+}
+
+// goAway ends the session with close code 1001 (going away) as soon as the
+// client stream is between frames, so a close never lands inside a frame the
+// backend is part way through.
+func (c *wsConn) goAway() {
+	c.wmu.Lock()
+	defer c.wmu.Unlock()
+	c.ending = true
+	c.sendGoingAway()
+}
+
+// sendGoingAway writes the 1001 close frame if no frame is part sent, then
+// gives the client a second to answer before the proxy's read ends. The
+// caller holds wmu.
+func (c *wsConn) sendGoingAway() {
+	c.mu.Lock()
+	between := c.out.left == 0 && len(c.out.hdr) == 0
+	c.mu.Unlock()
+	if !between || c.ended {
+		return
+	}
+	c.ended = true
+	frame := []byte{0x88, 0x02, 0x03, 0xe9}
+	if _, err := c.Conn.Write(frame); err == nil {
+		c.note(&c.out, frame)
+	}
+	_ = c.Conn.SetReadDeadline(time.Now().Add(time.Second))
+}
+
+// CloseWrite keeps the half-close the proxy sends the client when the backend
+// ends; the embedded net.Conn alone would hide it.
+func (c *wsConn) CloseWrite() error {
+	if cw, ok := c.Conn.(interface{ CloseWrite() error }); ok {
+		return cw.CloseWrite()
+	}
+	return nil
+}
+
+func (c *wsConn) note(f *wsFrames, p []byte) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if code := f.feed(p); code != 0 && c.code == 0 {
+		c.code = code
+	}
+}
+
+// counts returns the frames each way and the first close code either side sent.
+func (c *wsConn) counts() (in, out, code int) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.in.n, c.out.n, c.code
+}
+
+// wsFrames follows one direction of a websocket stream (RFC 6455 framing),
+// counting frames and reading the status code of a close frame.
+type wsFrames struct {
+	n      int
+	hdr    []byte
+	left   uint64 // payload bytes of the current frame not yet seen
+	close  bool   // the current frame is a close frame
+	masked bool
+	mask   [4]byte
+	seen   int // close payload bytes read, up to the 2-byte code
+	code   [2]byte
+}
+
+// feed consumes the next bytes of the stream. It returns the close code when
+// this chunk completes one, else 0.
+func (f *wsFrames) feed(p []byte) (closeCode int) {
+	for len(p) > 0 {
+		if f.left == 0 {
+			f.hdr = append(f.hdr, p[0])
+			p = p[1:]
+			need := 2
+			if len(f.hdr) >= 2 {
+				switch f.hdr[1] & 0x7f {
+				case 126:
+					need += 2
+				case 127:
+					need += 8
+				}
+				if f.hdr[1]&0x80 != 0 {
+					need += 4
+				}
+			}
+			if len(f.hdr) < need {
+				continue
+			}
+			size, rest := uint64(f.hdr[1]&0x7f), f.hdr[2:]
+			switch size {
+			case 126:
+				size, rest = uint64(binary.BigEndian.Uint16(rest)), rest[2:]
+			case 127:
+				size, rest = binary.BigEndian.Uint64(rest), rest[8:]
+			}
+			f.masked = len(rest) == 4
+			copy(f.mask[:], rest)
+			f.n++
+			f.close = f.hdr[0]&0x0f == 8
+			f.seen = 0
+			f.left = size
+			f.hdr = f.hdr[:0]
+			continue
+		}
+		n := len(p)
+		if uint64(n) > f.left {
+			n = int(f.left)
+		}
+		if f.close && f.seen < 2 {
+			for _, b := range p[:n] {
+				if f.seen == 2 {
+					break
+				}
+				if f.masked {
+					b ^= f.mask[f.seen]
+				}
+				f.code[f.seen] = b
+				f.seen++
+			}
+			if f.seen == 2 {
+				closeCode = int(binary.BigEndian.Uint16(f.code[:]))
+			}
+		}
+		f.left -= uint64(n)
+		p = p[n:]
+	}
+	return closeCode
 }

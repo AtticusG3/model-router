@@ -2,10 +2,10 @@
 
 # Qwen-Image 2.1 prompt style
 
-> **Type:** Explanation · **Audience:** maintainers · **Last reviewed:** 2026-11-22
+> **Type:** Explanation · **Audience:** maintainers · **Last reviewed:** 2026-12-13
 
 Date of reading: 2026-11-22. Part of #204, issue #208. Feeds the
-`qwen-image-2.1` prompt profile (`internal/router/imageprompt_qwenimage21.go`).
+`qwen-image-2.1` prompt profile (`internal/router/prompts/qwen-image-2.1.txt`).
 
 This page records how Qwen-Image 2.1 wants to be prompted, with most weight on
 text rendering, and whether the tracked `qwen-image-edit-2511` stanza can
@@ -199,7 +199,7 @@ The image is a wide photograph of a narrow night-market food stall, its glowing 
 
 The golden reply is shorter than the vendor's four to five hundred words to
 keep the fixture readable. This pair is the fixture in
-`internal/router/imageprompt_qwenimage21_test.go`, which also covers the
+`internal/router/imageprompt_prose_test.go`, which also covers the
 verbatim fallback (enhancer down, HTTP 500, dropped quoted text, a JSON reply
 in the vendor's shape), `enhance_prompt: false` and img2img.
 
