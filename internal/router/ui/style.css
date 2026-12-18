@@ -345,3 +345,52 @@ button.recording{background:transparent}
 .history-open{border-radius:0}
 .history-meta{color:var(--muted);font-size:var(--fs-meta)}
 @media(max-width:740px){.tabs{overflow-x:auto;flex-wrap:nowrap}.tabs .chip{flex:none}}
+
+/* ===== retro: activity and logs ===== */
+.activity-charts{gap:8px;margin-bottom:var(--space-5)}
+.chart-card{padding:8px 12px 4px}
+.chart-head h2{color:var(--blue);font-size:var(--fs-meta);font-weight:400}
+.spark{height:72px}
+/* Multi-select filters read as [x] / [ ]; aria-pressed carries the state for assistive tech. */
+#act-filter .chip{padding:3px 8px;border:1px solid var(--line-strong);border-radius:var(--radius-ctl);background:transparent;color:var(--muted);font-size:var(--fs-meta)}
+#act-filter .chip:before{content:"[ ] ";content:"[ ] " / ""}
+#act-filter .chip.active{border-color:var(--accent);background:transparent;color:var(--text-hi)}
+#act-filter .chip.active:before{color:var(--accent);content:"[x] ";content:"[x] " / ""}
+#act-filter .chip:hover,#log-tabs .chip:hover{border-color:var(--accent);background:var(--panel-hover);color:var(--text-hi)}
+/* Single-select log source: reverse video like the playground tabs. */
+#log-tabs{gap:0;border-bottom:1px solid var(--line-strong)}
+#log-tabs .chip{padding:4px 10px;border:0;border-radius:0;background:transparent;color:var(--text);font-size:var(--fs-meta)}
+#log-tabs .chip.active{background:var(--accent);color:var(--accent-ink)}
+.activity-table tbody tr:focus-visible{outline:2px solid var(--focus)}
+.activity-table tbody tr[aria-busy="true"]{opacity:1}
+.activity-table tbody tr.lost{opacity:1}
+.activity-table tbody tr.lost td{color:var(--off)}
+.status-bad:before{content:"✕ ";content:"✕ " / ""}
+.thumb{border-radius:0;background:var(--panel-hover)}
+.thumb[data-state=none]{opacity:1}
+.capture-dialog{border:1px solid var(--line-strong);border-radius:0;box-shadow:none}
+.capture-dialog::backdrop{background:rgba(3,6,4,.82)}
+.capture-dialog[open],.capture-dialog[open]::backdrop{animation:none}
+.capture-bar h2{color:var(--text-hi);font-size:var(--fs-title)}
+.capture-grid h3{color:var(--blue);font-size:var(--fs-meta);letter-spacing:0;text-transform:none}
+.capture-body{border-radius:0;background:var(--bg);font-family:var(--font-mono)}
+.cap-stat dt{color:var(--blue);font-weight:400}
+.cap-stat dd{font-family:var(--font-mono)}
+.cap-block h3,.capture-headers summary{color:var(--blue);font-weight:600}
+.cap-role{color:var(--blue)}
+/* Transcripts read in the prose face (default: readable sans for long text). */
+.cap-text{max-width:80ch;font:var(--fs-prose)/1.6 var(--font-prose)}
+.cap-img{border-radius:0}
+.capture-headers summary:focus-visible{outline-color:var(--focus)}
+.log-view{border-radius:0;background:var(--bg);font:var(--fs-meta)/1.6 var(--font-mono)}
+.log-line:hover{background:var(--panel-hover)}
+.log-ts{color:var(--muted)}
+.lvl-error{background:rgba(255,107,94,.08)}
+.lvl-error .log-msg{color:var(--red)}
+.lvl-warn{background:rgba(255,176,0,.06)}
+.lvl-warn .log-msg{color:var(--amber)}
+.lvl-debug .log-msg{color:var(--muted)}
+.lvl-mesh .log-msg{color:var(--blue)}
+.lvl-upstream .log-msg{color:var(--text)}
+.log-line mark{border-radius:0;background:var(--cyan);color:var(--accent-ink)}
+@media(max-width:740px){.activity-charts{grid-template-columns:repeat(2,minmax(0,1fr))}}
