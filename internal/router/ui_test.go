@@ -200,6 +200,36 @@ func TestEmbeddedUIAudioGenTab(t *testing.T) {
 }
 
 // Brand tokens, motion and the live activity table are part of the embedded shell.
+// Effects: the pixel field is embedded and wired to the FX toggle, every
+// animation stops under reduced motion unless FX was switched on by hand, and
+// effects are off by default when the OS asks for less motion or more contrast.
+func TestEmbeddedUIEffects(t *testing.T) {
+	for _, want := range []string{
+		`<canvas id="mr-field" class="mr-field" aria-hidden="true"></canvas>`, "window.MRPixel=",
+		"window.MRPixel.start($('mr-field'),{motion:false})", "field.setMotion(",
+		"mm('(prefers-reduced-motion: reduce)')||mm('(prefers-contrast: more)')||mm('(forced-colors: active)')",
+		"function fxToggle()", "fx:fxToggle", "x:fxToggle", "classList.toggle('fx-force',fxForced)",
+		"@media(prefers-reduced-motion:reduce){html:not(.fx-force) *",
+		"html.fx:not(.fx-force) body::before", ".mr-field{position:fixed", "pointer-events:none",
+		"@keyframes mr-beam", "@keyframes mr-glow", "@keyframes mr-blink", "@keyframes mr-sweep",
+	} {
+		if !strings.Contains(webUIHTML, want) {
+			t.Errorf("embedded UI missing %q", want)
+		}
+	}
+	if strings.Contains(webUIHTML, "__EMBED_PIXEL_JS__") {
+		t.Error("pixel.js placeholder not filled")
+	}
+	if strings.Contains(uiCSS, "backdrop-filter") {
+		t.Error("backdrop-filter repaints every frame over the animated field; keep the bars solid")
+	}
+	for _, gone := range []string{"localStorage", "indexedDB", "sessionStorage", "document.cookie"} {
+		if strings.Contains(uiPixelJS, gone) {
+			t.Errorf("pixel.js uses %s", gone)
+		}
+	}
+}
+
 func TestEmbeddedUIBrandAndLiveActivity(t *testing.T) {
 	for _, want := range []string{
 		`<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,`, `<meta name="theme-color" content="#070b08">`,

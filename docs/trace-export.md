@@ -162,6 +162,11 @@ the HTTP server stops, then counts the rest as dropped.
 4. Send a chat request and check `model_router_otel_spans_exported_total`
    rises, then look for the trace in Langfuse.
 
+> **Note:** `model-router -check` reads the same environment as the service.
+> With `${VAR}` headers, run it with the unit's env file loaded
+> (`set -a; . /opt/ai/config/<env file>; set +a`) or it fails on the unset
+> variable, as designed.
+
 ## See also
 
 - [README: Config](../README.md#config): the rest of the config file.

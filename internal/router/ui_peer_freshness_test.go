@@ -8,3 +8,9 @@ import "testing"
 func TestEmbeddedUIPeerFreshnessAndRouterDown(t *testing.T) {
 	runUIScript(t, "peer_freshness_test.js")
 }
+
+// The 8-bit pixel field behind the UI: grid, pointer trail, decay, and no
+// timers or listeners while effects are off or the tab is hidden.
+func TestEmbeddedUIPixelField(t *testing.T) {
+	runUIScriptFile(t, "pixel_field_test.js", uiPixelJS)
+}
