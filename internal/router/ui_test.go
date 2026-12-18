@@ -202,8 +202,8 @@ func TestEmbeddedUIAudioGenTab(t *testing.T) {
 // Brand tokens, motion and the live activity table are part of the embedded shell.
 func TestEmbeddedUIBrandAndLiveActivity(t *testing.T) {
 	for _, want := range []string{
-		`<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,`, `<meta name="theme-color" content="#58d6e6">`,
-		"--accent:#58d6e6", "--elev-1:", "--elev-2:", "--elev-3:", "--surface-1:",
+		`<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,`, `<meta name="theme-color" content="#070b08">`,
+		"--accent:#4dff88", "--elev-1:", "--elev-2:", "--elev-3:", "--surface-1:",
 		"@media(prefers-reduced-motion:reduce)", "animation:none!important", "transition:none!important",
 		".spark-line{transition:d", ".thumb{", "width:44px",
 		// Activity rows are reconciled by id, not rebuilt.
