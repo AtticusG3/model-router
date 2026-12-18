@@ -6,7 +6,7 @@ entirely from a YAML config. See `SPEC.md` (goals/architecture), `PLAN.md` (flee
 `docs/vram-fit-ladder.md` (shared `model_id`s and how to fit a weight on a GPU).
 The full docs map is [docs/README.md](docs/README.md).
 
-> **Last reviewed:** 2026-12-13
+> **Last reviewed:** 2026-12-18
 
 ## What it does
 
@@ -99,7 +99,7 @@ Flags: `-config` (default `/opt/ai/config/model-router.yaml`), `-listen`
 | `/v1/videos`, `/v1/videos/{id}[/content]` | async video jobs: create (JSON or multipart with `input_reference`), poll, fetch, delete |
 | `/v1/audio/generations`, `/v1/audio/generations/{id}[/content]` | async music and sound-effect jobs, same job shape as video: create (JSON, or multipart with a reference clip), poll, fetch, delete |
 | `/ui/` | embedded operator WebUI (dashboard, activity, controls, Playground tabs including music and sound effects, logs/metrics) |
-| `/health`, `/metrics` | health + Prometheus (up, running models, GPU free/reclaim, peer freshness, tokens by kind incl. prompt cache hits, prefill/decode phase tokens and seconds) |
+| `/health`, `/metrics` | health + Prometheus (up, running models, GPU free/reclaim, peer freshness, tokens by kind incl. prompt cache hits, prefill/decode phase tokens and seconds; `model_router_otel_*` export counters when `otel:` is on) |
 
 ## Video
 
@@ -251,7 +251,9 @@ after deploying a new binary.
 Per-node YAML with `stanzas` (SPEC schema + `device`, `aliases`, `env`,
 `port`), `peers` (`kind: router` for fleet nodes, `kind: openai` for
 proxy-only upstreams like openrouter), `preload`, `catalog`, `telemetry`
-tuning and `discovery`. Tracked fleet configs are in `configs/` (plus
+tuning, `discovery` and optional `otel` trace export (one OpenTelemetry span
+per proxied request to Langfuse or any OTLP/HTTP collector, off by default;
+see [Trace export](docs/trace-export.md)). Tracked fleet configs are in `configs/` (plus
 `qwen-fixed-chat-template.jinja` for Qwen 3.5/3.6/3.8 llama-server
 stanzas); they carry placeholder addresses, so substitute real addresses before
 copying one onto a node. The deploy procedure, the tracked-vs-live diff and the

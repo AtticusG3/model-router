@@ -468,6 +468,8 @@ type Config struct {
 	Telemetry Telemetry `yaml:"telemetry"`
 	Catalog   Catalog   `yaml:"catalog"`
 	Discovery Discovery `yaml:"discovery"`
+	// OTel is the optional OpenTelemetry trace export; see otel.go.
+	OTel OTel `yaml:"otel"`
 
 	// Derived lookups (populated by Load).
 	stanzaByID map[string]*Stanza

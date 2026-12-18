@@ -507,6 +507,21 @@ func handleMetrics(r *Router) http.HandlerFunc {
 		if r.metrics != nil {
 			sb.WriteString(r.metrics.Render(r.node))
 		}
+		if r.tracer != nil {
+			exported, dropped, failures := r.tracer.Stats()
+			fmt.Fprintf(&sb, "# HELP model_router_otel_spans_exported_total Spans accepted by the OTLP collector.\n")
+			fmt.Fprintf(&sb, "# TYPE model_router_otel_spans_exported_total counter\n")
+			fmt.Fprintf(&sb, "model_router_otel_spans_exported_total{node=%q} %d\n", r.node, exported)
+			fmt.Fprintf(&sb, "# HELP model_router_otel_spans_dropped_total Spans dropped: queue full, collector down or erroring, or unsent at shutdown.\n")
+			fmt.Fprintf(&sb, "# TYPE model_router_otel_spans_dropped_total counter\n")
+			fmt.Fprintf(&sb, "model_router_otel_spans_dropped_total{node=%q} %d\n", r.node, dropped)
+			fmt.Fprintf(&sb, "# HELP model_router_otel_export_failures_total OTLP export POSTs that failed.\n")
+			fmt.Fprintf(&sb, "# TYPE model_router_otel_export_failures_total counter\n")
+			fmt.Fprintf(&sb, "model_router_otel_export_failures_total{node=%q} %d\n", r.node, failures)
+			fmt.Fprintf(&sb, "# HELP model_router_otel_queue_spans Spans waiting to be exported.\n")
+			fmt.Fprintf(&sb, "# TYPE model_router_otel_queue_spans gauge\n")
+			fmt.Fprintf(&sb, "model_router_otel_queue_spans{node=%q} %d\n", r.node, r.tracer.QueueLen())
+		}
 
 		w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
 		fmt.Fprint(w, sb.String())

@@ -69,6 +69,8 @@ func main() {
 	}
 
 	r := router.New(cfg, logger, nodeName)
+	// OTLP trace export (otel:); a no-op when off. Startup-only: a reload keeps it.
+	r.StartTracing(cfg.OTel)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -138,6 +140,10 @@ func main() {
 	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer shutdownCancel()
 	_ = srv.Shutdown(shutdownCtx)
+	// Flush queued spans once no request can add more, bounded at 5s.
+	traceCtx, traceCancel := context.WithTimeout(context.Background(), 5*time.Second)
+	r.StopTracing(traceCtx)
+	traceCancel()
 	cancel()
 	<-preloadDone
 	for _, id := range r.Config().StanzaIDs() {

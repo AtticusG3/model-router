@@ -127,8 +127,10 @@ func (r *Router) drainIdle(key string) {
 // access handler, GPU ledger, pollers) over from the running config.
 func keepStartupOnly(next, old *config.Config, log *Logger) {
 	if next.Listen != old.Listen || next.HeadroomMB != old.HeadroomMB ||
-		!reflect.DeepEqual(next.Security, old.Security) || !reflect.DeepEqual(next.Telemetry, old.Telemetry) {
-		log.Infof("config reload: listen, security, telemetry and headroom_mb need a restart; keeping the running values")
+		!reflect.DeepEqual(next.Security, old.Security) || !reflect.DeepEqual(next.Telemetry, old.Telemetry) ||
+		!reflect.DeepEqual(next.OTel, old.OTel) {
+		log.Infof("config reload: listen, security, telemetry, otel and headroom_mb need a restart; keeping the running values")
 	}
 	next.Listen, next.HeadroomMB, next.Security, next.Telemetry = old.Listen, old.HeadroomMB, old.Security, old.Telemetry
+	next.OTel = old.OTel
 }

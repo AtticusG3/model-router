@@ -401,6 +401,7 @@ func (r *Router) proxyToWriter(w http.ResponseWriter, req *http.Request, baseURL
 	// The matcher left r.Body on the prepared request body: in-memory JSON, a
 	// stream (prefix plus the rest of the client body), or a temp file. The
 	// ReverseProxy streams it to the backend without another full copy.
+	rt := r
 	proxy := &httputil.ReverseProxy{
 		Director: func(r *http.Request) {
 			r.URL.Scheme = u.Scheme
@@ -425,6 +426,7 @@ func (r *Router) proxyToWriter(w http.ResponseWriter, req *http.Request, baseURL
 			// proxied call as cross-site. Any other Origin stays in place, so a
 			// backend still refuses a foreign page. r is ReverseProxy's clone,
 			// so the Activity capture records the headers as received.
+			rt.scrubTraceHeaders(r, target)
 			if origin := r.Header.Get("Origin"); origin == "" || originMatchesHost(origin, req.Host) {
 				for h := range r.Header {
 					if h == "Origin" || h == "Referer" || strings.HasPrefix(h, "Sec-Fetch-") {
