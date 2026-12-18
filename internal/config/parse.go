@@ -42,6 +42,9 @@ func Parse(raw []byte) (*Config, error) {
 	if err := cfg.Security.parse(); err != nil {
 		return nil, err
 	}
+	if err := cfg.OTel.parse(); err != nil {
+		return nil, err
+	}
 
 	if cfg.HeadroomMB < 0 {
 		return nil, fmt.Errorf("headroom_mb must not be negative")

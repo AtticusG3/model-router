@@ -2,7 +2,7 @@
 
 # model-router docs
 
-> **Type:** Reference (index) · **Audience:** everyone · **Last reviewed:** 2026-12-13 · **Owner:** @kevyn
+> **Type:** Reference (index) · **Audience:** everyone · **Last reviewed:** 2026-12-18 · **Owner:** @kevyn
 
 ## Start here
 
@@ -51,11 +51,11 @@ Legend: 🟢 current · 🟡 needs review · 🔴 known wrong · 🔵 planned
 
 | Section | Page | Type | Status | Last reviewed |
 |---|---|---|---|---|
-| Repo root | [README](../README.md) | Reference | 🟢 current | 2026-12-13 |
+| Repo root | [README](../README.md) | Reference | 🟢 current | 2026-12-18 |
 | Repo root | [SPEC](../SPEC.md) | Explanation | 🟢 current | 2026-12-13 |
 | Repo root | [PLAN](../PLAN.md) | Explanation | 🟡 needs review (hardware table predates the 2026-11-22 fleet) | 2026-11-22 |
 | Repo root | [Glossary](../GLOSSARY.md) | Reference | 🟢 current | n/a |
-| Repo root | [CHANGELOG](../CHANGELOG.md) | Reference | 🟢 current | 2026-12-13 |
+| Repo root | [CHANGELOG](../CHANGELOG.md) | Reference | 🟢 current | 2026-12-18 |
 | Operations | [Deploy README](../deploy/README.md) | How-to | 🟢 current | 2026-12-13 |
 | Operations | [Swap-over procedure](../deploy/swap-over.md) | How-to | 🟢 current | 2026-12-13 |
 | Operations | [Backends](../deploy/backends.md) | Reference | 🟢 current | n/a |
@@ -65,6 +65,7 @@ Legend: 🟢 current · 🟡 needs review · 🔴 known wrong · 🔵 planned
 | Playground | [Edit and outpaint an image](playground/image-editing.md) | How-to | 🟢 current | 2026-11-22 |
 | Playground | [Use the mic and camera](playground/mic-and-camera.md) | How-to | 🟢 current | 2026-11-22 |
 | Reference | [VRAM fit ladder](vram-fit-ladder.md) | Reference | 🟢 current | 2026-11-22 |
+| Reference | [Trace export (OpenTelemetry / Langfuse)](trace-export.md) | Reference | 🟢 current | 2026-12-18 |
 | Decisions | [0001 Start cooldown is not a crash restart](adr/0001-start-cooldown-is-not-a-crash-restart.md) | Explanation | 🟢 current | 2026-11-22 |
 | Decisions | [0002 Headroom is MB the node will not book](adr/0002-headroom-is-mb-the-node-will-not-book.md) | Explanation | 🟢 current | 2026-11-22 |
 | Decisions | [0003 A failed load tries the next router peer](adr/0003-a-failed-load-tries-the-next-router-peer.md) | Explanation | 🟢 current | 2026-11-22 |
@@ -123,6 +124,7 @@ Legend: 🟢 current · 🟡 needs review · 🔴 known wrong · 🔵 planned
 - [Open-source model-router landscape](research/oss-model-router-landscape.md)
 - [Qwen-Image 2.1 prompt style](research/qwen-image-2.1-prompt-style.md)
 - [Start cooldown is not a crash restart](adr/0001-start-cooldown-is-not-a-crash-restart.md)
+- [Trace export (OpenTelemetry / Langfuse)](trace-export.md)
 - [Triage Labels](agents/triage-labels.md)
 - [Voice cloning and a voice library across router nodes](research/voice-cloning-backends.md)
 - [VRAM fit ladder](vram-fit-ladder.md)

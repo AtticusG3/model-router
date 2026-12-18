@@ -151,6 +151,8 @@ type activityWriter struct {
 	isGen   bool
 	isImg   bool
 	isAdmin bool
+	// trace is the request's span position, nil when it is not exported.
+	trace *spanCtx
 }
 
 func (w *activityWriter) WriteHeader(code int) {
@@ -293,6 +295,7 @@ func (r *Router) wrapProxy(w http.ResponseWriter, req *http.Request, model, targ
 	if isImg {
 		rec.max = maxImageBody
 	}
+	rec.trace = r.startSpan(req, isGen || isWebsocketUpgrade(req))
 	// Tee the request body as the proxy streams it, instead of reading it all
 	// into memory first, so a large upload is not buffered a second time. An
 	// image pipeline that rewrites the body already kept the client's original
@@ -398,6 +401,7 @@ func (r *Router) recordProxy(req *http.Request, rec *activityWriter, started tim
 	if r.metrics != nil {
 		r.metrics.Observe(entry)
 	}
+	r.traceProxy(req, rec, entry, reqBody)
 	if r.activity == nil || !logged {
 		return
 	}

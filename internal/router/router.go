@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"model-router/internal/config"
+	"model-router/internal/tracing"
 )
 
 // Router is one node's full instance of the model router. It owns the local
@@ -68,6 +69,11 @@ type Router struct {
 
 	// hub is the last good catalog.hub data by "<hub>:<repo>"; nil when off.
 	hub atomic.Pointer[map[string]hubEntry]
+
+	// tracer exports one OTLP span per proxied generation request; nil when
+	// otel is off. Set once by StartTracing before the server takes requests.
+	tracer       *tracing.Exporter
+	traceContent bool // otel.capture_content
 }
 
 // New builds a Router from parsed config.
