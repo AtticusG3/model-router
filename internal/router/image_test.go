@@ -453,8 +453,8 @@ func TestImagePipelineCountsChunkedUploadBytes(t *testing.T) {
 	if _, err := io.Copy(io.Discard, req.Body); err != nil {
 		t.Fatalf("read body: %v", err)
 	}
-	if ob.bytes != int64(len(payload)) {
-		t.Fatalf("bytes = %d, want all %d chunked upload bytes", ob.bytes, len(payload))
+	if got := ob.bytes.Load(); got != int64(len(payload)) {
+		t.Fatalf("bytes = %d, want all %d chunked upload bytes", got, len(payload))
 	}
 	if !ob.truncated || len(ob.body) != maxCaptureBody {
 		t.Fatalf("capture = truncated %v, %d bytes; want truncated at %d", ob.truncated, len(ob.body), maxCaptureBody)

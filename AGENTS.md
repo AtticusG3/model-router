@@ -15,7 +15,7 @@ Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/ag
 ## Verification
 
 - Go: `make check`.
-- sd-server shim: `python3 -m unittest discover -s deploy/tests -v`. Standard library only; no GPU or backend needed.
+- Deploy scripts: `python3 -m unittest discover -s deploy/tests -v`. Standard library only; no GPU or backend needed.
 - Docs: `python3 <skills>/kevyn-docs-standard/scripts/docs_lint.py . --skip .cursor --skip .agents --skip .claude` must report 0 errors. Repo terms it should not flag go in `.docs-lint-allow`.
 
 ## Documentation rule (mandatory)

@@ -76,13 +76,12 @@ func fastHub(t *testing.T) {
 }
 
 // hubRouter is a router with the given catalog block and stanzas, running its
-// metadata and hub loops until the test ends.
+// hub loop until the test ends.
 func hubRouter(t *testing.T, catalog, stanzas string) *Router {
 	t.Helper()
 	r := spilloverRouter(t, "start_port: 5900\ncatalog:\n"+catalog+"\nstanzas:\n"+stanzas)
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	go r.RunMetadata(ctx)
 	go r.RunHub(ctx)
 	return r
 }
@@ -92,6 +91,15 @@ const mysteryStanza = `
     command: "x --port {port}"
     hf_repo: Example-Org/Mystery-27B
 `
+
+func catalogRow(r *Router, id string) ModelStatus {
+	for _, ms := range r.AllModelStatuses() {
+		if ms.ID == id {
+			return ms
+		}
+	}
+	return ModelStatus{}
+}
 
 // rowParams is a catalog row's params, empty when the row or its info is missing.
 func rowParams(r *Router, id string) string {
@@ -112,9 +120,9 @@ func hubWarnings(r *Router) int {
 }
 
 // Hugging Face fills owner, modality, licence, params and the avatar; a GGUF
-// repo fills params and context; a stanza, the metadata file and the command
-// line still win; a peer's advertised hf_repo fills its row; the token goes to
-// Hugging Face and is never shown.
+// repo fills params and context; a stanza and the command line still win; a
+// peer's advertised hf_repo fills its row; the token goes to Hugging Face and
+// is never shown.
 func TestHubHuggingFaceFillsCatalog(t *testing.T) {
 	fastHub(t)
 	t.Setenv("HF_TOKEN", testHubToken)
@@ -125,12 +133,7 @@ func TestHubHuggingFaceFillsCatalog(t *testing.T) {
 		"/api/users/Qwen/avatar", `{"avatarUrl": "/avatars/qwen.png"}`,
 		"/api/models/Example-Org/Remote-Tune-12B", hfMysteryBody,
 	)
-	file := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.Write([]byte(`{"models": [{"match": "file-wins", "params": "9B", "licence": "Example-Licence-1.0"}]}`))
-	}))
-	defer file.Close()
 	r := hubRouter(t, `
-  metadata_url: "`+file.URL+`"
   hub: huggingface
   hf_base: "`+hf.URL+`"
   hub_token_env: HF_TOKEN
@@ -148,13 +151,9 @@ peers:
     hf_repo: Example-Org/Mystery-27B
     params: 30B
     owner: Example Stanza Owner
-  - model_id: file-wins
-    command: "x --port {port}"
-    hf_repo: Example-Org/Mystery-27B
 `)
 	r.peers.Set("alpha", &Telemetry{Node: "alpha", HFRepos: map[string]string{"remote-tune": "Example-Org/Remote-Tune-12B"}})
 	waitFor(t, "hub data", func() bool { return rowParams(r, "qwen3-4b") != "" && rowParams(r, "remote-tune") != "" })
-	waitFor(t, "the metadata file", func() bool { return r.meta.Load() != nil })
 
 	avatar, hfLink := "https://avatars.example.test/example-org.png", "https://huggingface.co/Example-Org/Mystery-27B"
 	for _, tc := range []struct {
@@ -169,8 +168,6 @@ peers:
 		{"qwen3-4b-bare", ModelInfo{Owner: "Alibaba", ContextLength: 8192, Quant: "Q4_K_M"}},
 		{"stanza-wins", ModelInfo{IconURL: avatar, Owner: "Example Stanza Owner", Params: "30B",
 			Licence: "apache-2.0", Modality: "text-generation", Hub: "Hugging Face", HubURL: hfLink}},
-		{"file-wins", ModelInfo{IconURL: avatar, Owner: "Example-Org", Params: "9B",
-			Licence: "Example-Licence-1.0", Modality: "text-generation", Hub: "Hugging Face", HubURL: hfLink}},
 		{"remote-tune", ModelInfo{IconURL: avatar, Owner: "Example-Org", Params: "27B", Licence: "apache-2.0",
 			Modality: "text-generation", Hub: "Hugging Face", HubURL: "https://huggingface.co/Example-Org/Remote-Tune-12B"}},
 	} {

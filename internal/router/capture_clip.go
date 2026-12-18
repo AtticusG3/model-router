@@ -31,16 +31,24 @@ const (
 // fields names what was shortened, each prefixed with prefix. Anything else is
 // cut as raw bytes and truncated is set. A short body is returned unchanged.
 func clipCapture(b []byte, prefix string) (body string, fields []string, truncated bool) {
+	body, fields, _, truncated = clipCaptureWithStrings(b, prefix)
+	return body, fields, truncated
+}
+
+// clipCaptureWithStrings is clipCapture plus the long JSON strings walked
+// during JSON clipping, so callers can extract image previews without walking
+// the JSON body a second time.
+func clipCaptureWithStrings(b []byte, prefix string) (body string, fields []string, strs []jsonString, truncated bool) {
 	if len(b) <= maxCaptureBody {
-		return string(b), nil, false
+		return string(b), nil, nil, false
 	}
-	if out, f, ok := clipJSON(b, maxCaptureBody, prefix); ok {
-		return string(out), f, false
+	if out, f, s, ok := clipJSONWithStrings(b, maxCaptureBody, prefix); ok {
+		return string(out), f, s, false
 	}
 	if out, f, ok := clipSSE(b, maxCaptureBody, prefix); ok {
-		return string(out), f, false
+		return string(out), f, nil, false
 	}
-	return string(b[:maxCaptureBody]), nil, true
+	return string(b[:maxCaptureBody]), nil, nil, true
 }
 
 // captureLimit is how much of a request body to keep: a JSON body up to limit
@@ -67,9 +75,14 @@ type jsonString struct {
 // a placeholder naming the image. ok is false when b is not one JSON value or
 // clipping strings alone cannot make it fit.
 func clipJSON(b []byte, budget int, prefix string) ([]byte, []string, bool) {
+	out, fields, _, ok := clipJSONWithStrings(b, budget, prefix)
+	return out, fields, ok
+}
+
+func clipJSONWithStrings(b []byte, budget int, prefix string) ([]byte, []string, []jsonString, bool) {
 	strs, ok := longJSONStrings(b)
 	if !ok {
-		return nil, nil, false
+		return nil, nil, nil, false
 	}
 	excess := len(b) - budget
 	savings := func(level int) int {
@@ -86,7 +99,7 @@ func clipJSON(b []byte, budget int, prefix string) ([]byte, []string, bool) {
 		return n
 	}
 	if savings(clipFloor) < excess {
-		return nil, nil, false
+		return nil, nil, nil, false
 	}
 	// The highest level that still saves enough: every string longer than it
 	// is cut to it, so the longest strings lose the most.
@@ -117,7 +130,7 @@ func clipJSON(b []byte, budget int, prefix string) ([]byte, []string, bool) {
 		fields = append(fields, prefix+s.path)
 	}
 	out.Write(b[at:])
-	return out.Bytes(), fields, true
+	return out.Bytes(), fields, strs, true
 }
 
 // longJSONStrings walks b and returns, in document order, the string values

@@ -5,7 +5,7 @@
 > **Type:** Explanation · **Audience:** maintainers · **Last reviewed:** 2026-11-26
 
 Date of reading: 2026-11-22. Part of #204, issue #205. Feeds the `z-image`
-prompt profile (`internal/router/imageprompt_zimage.go`).
+prompt profile (`internal/router/prompts/z-image.txt`).
 
 This page records how the Z-Image family wants to be prompted, so the router's
 caption step can rewrite a short txt2img prompt into that style. Every claim

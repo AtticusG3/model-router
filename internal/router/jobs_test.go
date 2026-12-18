@@ -486,8 +486,7 @@ func newSDCppBackend(t *testing.T, d time.Duration) *sdcppBackend {
 		b.mu.Lock()
 		b.jobs[id] = &sdcppState{created: time.Now(), initImage: body.InitImage, seed: body.Seed.String()}
 		b.mu.Unlock()
-		w.WriteHeader(http.StatusAccepted)
-		writeJSON(w, map[string]any{"id": id, "status": "queued"})
+		writeJSONStatus(w, http.StatusAccepted, map[string]any{"id": id, "status": "queued"})
 	})
 	mux.HandleFunc("GET /sdcpp/v1/jobs/{id}", func(w http.ResponseWriter, req *http.Request) {
 		id := req.PathValue("id")
@@ -859,17 +858,17 @@ func TestJobIDFromPath(t *testing.T) {
 	}
 }
 
-// holdBackWriter must not send the head until released.
+// bufferedResponseWriter must not send the head until committed.
 func TestJobHoldBackWriterHoldsHead(t *testing.T) {
 	rec := httptest.NewRecorder()
-	hw := &holdBackWriter{ResponseWriter: rec}
+	hw := newBufferedResponseWriter(rec, maxJobSubmitBody)
 	hw.WriteHeader(http.StatusAccepted)
 	_, _ = hw.Write([]byte(`{"id":"x"}`))
 	hw.Flush()
 	if rec.Flushed || rec.Body.Len() != 0 {
 		t.Fatal("held response reached the client early")
 	}
-	hw.release()
+	hw.commit()
 	if rec.Code != http.StatusAccepted || !bytes.Equal(rec.Body.Bytes(), []byte(`{"id":"x"}`)) {
 		t.Fatalf("released = %d %q", rec.Code, rec.Body.String())
 	}

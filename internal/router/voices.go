@@ -229,9 +229,7 @@ func (r *Router) createLibraryVoice(w http.ResponseWriter, req *http.Request, st
 		return
 	}
 	r.logVoiceAdmin(req, http.StatusCreated, rec.ID, started)
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	writeJSON(w, rec)
+	writeJSONStatus(w, http.StatusCreated, rec)
 }
 
 func (r *Router) deleteLibraryVoice(w http.ResponseWriter, req *http.Request, id string, started time.Time) {
@@ -239,12 +237,14 @@ func (r *Router) deleteLibraryVoice(w http.ResponseWriter, req *http.Request, id
 	dir := r.cfg().VoiceDir
 	rec, ok, err := readVoiceRecord(dir, id)
 	if err == nil && ok {
-		if err = os.Remove(filepath.Join(dir, id+".wav")); errors.Is(err, os.ErrNotExist) {
-			err = nil
-		}
+		// Remove the sidecar first (commit point) so a concurrent reader never
+		// sees a record whose .wav clip is already gone.
+		err = os.Remove(filepath.Join(dir, id+".json"))
 	}
 	if err == nil && ok {
-		err = os.Remove(filepath.Join(dir, id+".json"))
+		if rerr := os.Remove(filepath.Join(dir, id+".wav")); rerr != nil && !errors.Is(rerr, os.ErrNotExist) {
+			err = rerr
+		}
 	}
 	r.voiceMu.Unlock()
 	if err != nil {
@@ -314,6 +314,8 @@ func writeFileAtomic(path string, data []byte) error {
 }
 
 func (r *Router) voiceRecords() ([]voiceRecord, error) {
+	r.voiceMu.RLock()
+	defer r.voiceMu.RUnlock()
 	dir := r.cfg().VoiceDir
 	entries, err := os.ReadDir(dir)
 	if errors.Is(err, os.ErrNotExist) {
@@ -341,6 +343,8 @@ func (r *Router) voiceRecords() ([]voiceRecord, error) {
 }
 
 func (r *Router) readVoiceRecord(id string) (voiceRecord, bool, error) {
+	r.voiceMu.RLock()
+	defer r.voiceMu.RUnlock()
 	return readVoiceRecord(r.cfg().VoiceDir, id)
 }
 
@@ -374,6 +378,7 @@ func (r *Router) injectLibraryVoice(req *http.Request, s *config.Stanza) error {
 		return nil
 	}
 	raw, err := io.ReadAll(req.Body)
+	req.Body.Close()
 	if err != nil {
 		return err
 	}
@@ -392,33 +397,63 @@ func (r *Router) injectLibraryVoice(req *http.Request, s *config.Stanza) error {
 	if json.Unmarshal(obj["voice"], &name) != nil || !voiceNameRe.MatchString(name) {
 		return nil
 	}
+	r.voiceMu.RLock()
 	rec, ok, err := readVoiceRecord(dir, name)
+	var clip []byte
+	if err == nil && ok {
+		clip, err = os.ReadFile(filepath.Join(dir, name+".wav"))
+	}
+	r.voiceMu.RUnlock()
 	if err != nil {
-		return err
+		return fmt.Errorf("voice %s: %w", name, err)
 	}
 	if !ok {
 		return nil
 	}
-	clip, err := os.ReadFile(filepath.Join(dir, name+".wav"))
-	if err != nil {
-		return fmt.Errorf("voice %s: %w", name, err)
-	}
 	b64 := base64.StdEncoding.EncodeToString(clip)
+	delete(obj, "voice")
+	setField := func(k string, v any, ifAbsent bool) error {
+		if ifAbsent {
+			if _, exists := obj[k]; exists {
+				return nil
+			}
+		}
+		b, err := json.Marshal(v)
+		if err != nil {
+			return err
+		}
+		obj[k] = b
+		return nil
+	}
 	mode := ""
 	if s != nil {
 		mode = s.CloneMode
 	}
 	if mode == config.CloneModeSpeakerRefB64 {
-		return applyFilters(req, nil, []string{"voice"}, map[string]any{
-			"speaker_ref_b64": b64,
-			"lang?":           rec.Language,
-		})
+		if err := setField("speaker_ref_b64", b64, false); err != nil {
+			return err
+		}
+		if err := setField("lang", rec.Language, true); err != nil {
+			return err
+		}
+	} else {
+		if err := setField("ref_audio", "data:audio/wav;base64,"+b64, false); err != nil {
+			return err
+		}
+		if err := setField("ref_text", rec.RefText, false); err != nil {
+			return err
+		}
+		if err := setField("language", rec.Language, true); err != nil {
+			return err
+		}
 	}
-	return applyFilters(req, nil, []string{"voice"}, map[string]any{
-		"ref_audio": "data:audio/wav;base64," + b64,
-		"ref_text":  rec.RefText,
-		"language?": rec.Language,
-	})
+	out, err := json.Marshal(obj)
+	if err != nil {
+		return err
+	}
+	req.Body = io.NopCloser(bytes.NewReader(out))
+	req.ContentLength = int64(len(out))
+	return nil
 }
 
 // speechStanzaFor picks the clone_mode used when a peer (which does not

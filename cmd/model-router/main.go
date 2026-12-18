@@ -25,7 +25,6 @@ import (
 func main() {
 	var (
 		configPath = flag.String("config", "/opt/ai/config/model-router.yaml", "path to the model-router YAML config")
-		overlay    = flag.String("overlay", "", "untracked per-node overlay merged over --config (default: <config dir>/local/<node>.yaml; missing = none)")
 		listen     = flag.String("listen", "", "override the listen address (default: config value)")
 		node       = flag.String("node", "", "override the node name (default: hostname)")
 		verbose    = flag.Bool("verbose", false, "verbose logging")
@@ -39,26 +38,16 @@ func main() {
 	if nodeName == "" {
 		nodeName, _ = os.Hostname()
 	}
-	overlayPath := *overlay
-	if overlayPath == "" {
-		overlayPath = config.OverlayPath(*configPath, nodeName)
-	}
-	cfg, err := config.LoadWithOverlay(*configPath, overlayPath)
+	cfg, err := config.Load(*configPath)
 	if err != nil {
 		logger.Errorf("config: %v", err)
 		os.Exit(1)
 	}
-	if overlayApplied(overlayPath) {
-		logger.Infof("config overlay merged: %s", overlayPath)
-	}
 
 	if *check {
 		fmt.Printf("config OK: %s\n", *configPath)
-		if overlayApplied(overlayPath) {
-			fmt.Printf("  overlay: %s\n", overlayPath)
-		}
-		fmt.Printf("  listen=%s start_port=%d stanzas=%d pools=%d peers=%d preload=%v\n",
-			cfg.Listen, cfg.StartPort, len(cfg.Stanzas), len(cfg.Pools), len(cfg.Peers), cfg.Preload)
+		fmt.Printf("  listen=%s start_port=%d stanzas=%d peers=%d preload=%v\n",
+			cfg.Listen, cfg.StartPort, len(cfg.Stanzas), len(cfg.Peers), cfg.Preload)
 		for _, s := range cfg.Stanzas {
 			flags := ""
 			if s.Match.PathPrefix != "" {
@@ -69,9 +58,6 @@ func main() {
 			}
 			fmt.Printf("  %-28s port=%-5d vram=%-6d slots=%-2d dev=%-4s api=%-13s ttl=%-4d hold=%-4d unlisted=%v%s\n",
 				s.ModelID, s.Port, s.VramMB, s.SlotCount(), s.Device, s.APIType, s.IdleTTLSeconds, s.HoldSeconds, s.Unlisted, flags)
-		}
-		for name, p := range cfg.Pools {
-			fmt.Printf("  pool %-18s spillover=%d targets=%v\n", name, p.Spillover, p.Targets)
 		}
 		for _, p := range cfg.Peers {
 			fmt.Printf("  peer %-18s kind=%-6s url=%s models=%d\n", p.Name, p.Kind, p.BaseURL, len(p.Models))
@@ -101,8 +87,6 @@ func main() {
 	// LAN peer discovery: immediate scan, then a 30s..10min backoff timer.
 	go router.NewDiscoverer(r.Config, r, logger).Run(ctx)
 
-	// Catalog metadata file (catalog.metadata_url), fetched in the background.
-	go r.RunMetadata(ctx)
 	// Catalog hub data (catalog.hub: Hugging Face / ModelScope), looked up in the background.
 	go r.RunHub(ctx)
 
@@ -111,7 +95,7 @@ func main() {
 	go router.IdleTTLReaper(ctx, r, 30*time.Second)
 
 	// Reload gate: file changes and SIGHUP validate the config, then the router applies it.
-	reloader := config.NewReloaderWithOverlay(*configPath, overlayPath, cfg, r.Apply, logger)
+	reloader := config.NewReloader(*configPath, cfg, r.Apply, logger)
 	r.SetReloader(reloader)
 	go reloader.Watch(ctx, 2*time.Second)
 
@@ -190,14 +174,4 @@ func runPreload(preload func()) <-chan struct{} {
 		preload()
 	}()
 	return done
-}
-
-// overlayApplied reports whether an overlay file is present. A missing overlay
-// is normal (a fresh checkout runs on the tracked file alone).
-func overlayApplied(path string) bool {
-	if path == "" {
-		return false
-	}
-	st, err := os.Stat(path)
-	return err == nil && !st.IsDir()
 }

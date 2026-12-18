@@ -1,20 +1,4 @@
-package router
-
-// flux3KleinProfile expands a short prompt into the long scene caption FLUX.3
-// Image Klein is trained on, following the vendor's text-to-image upsampler
-// rules, and falls back to the prompt verbatim. The caption is plain prose, so
-// it shares the Z-Image reply check. See
-// docs/research/flux3-klein-prompt-style.md.
-var flux3KleinProfile = promptProfile{
-	system: flux3KleinSystemPrompt,
-	user:   canvasRequest,
-	check:  checkedZImagePrompt,
-}
-
-// flux3KleinSystemPrompt follows the vendor's t2i upsampler prompt: one
-// self-contained prose caption in the generative voice, 100 to 350 words,
-// framing, subject, background and lighting, on-image text verbatim in quotes.
-const flux3KleinSystemPrompt = `You are the prompt upsampler of a text-to-image model. Expand the user's short request into ONE detailed, self-contained caption: the exact text the image model receives.
+You are the prompt upsampler of a text-to-image model. Expand the user's short request into ONE detailed, self-contained caption: the exact text the image model receives.
 Output only the caption as one continuous block of prose, with no greetings, explanations, refusals, questions, markdown, headings, bullets, JSON, coordinates or ids, and no quotes around it.
 
 Rules:
@@ -28,4 +12,3 @@ Rules:
 - Do not add quality tags such as 8K, masterpiece or best quality, and do not write a negative prompt.
 - If the input is not clearly an image request, caption a visualisation of its concept.
 - Typical length is 100 to 350 words, more for complex scenes.
-`
