@@ -26,6 +26,24 @@ func runUIScript(t *testing.T, script string, args ...string) {
 	}
 }
 
+// runUIScriptFile is runUIScript for a script that tests another embedded
+// file (src) instead of app.js.
+func runUIScriptFile(t *testing.T, script, src string) {
+	t.Helper()
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("node is not installed; " + script + " runs where node is available")
+	}
+	f := filepath.Join(t.TempDir(), "src.js")
+	if err := os.WriteFile(f, []byte(src), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out, err := exec.Command(node, filepath.Join("testdata", script), f).CombinedOutput()
+	if err != nil {
+		t.Fatalf("%s: %v\n%s", script, err, out)
+	}
+}
+
 // The video poll must survive a transient status error and a rejected DELETE.
 func TestEmbeddedUIVideoJobPolling(t *testing.T) {
 	runUIScript(t, "video_poll_test.js")

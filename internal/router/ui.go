@@ -23,6 +23,11 @@ var uiJS string
 //go:embed ui/mediacapture.js
 var uiMediaCaptureJS string
 
+// uiPixelJS is the 8-bit pixel field drawn behind the UI. It loads before app.js.
+//
+//go:embed ui/pixel.js
+var uiPixelJS string
+
 // uiAppJS is app.js as served, with the bundled family icons filled in.
 var uiAppJS = strings.Replace(uiJS, "__EMBED_FAMILY_ICONS__", familyIconsJSON(), 1)
 
@@ -30,6 +35,7 @@ var uiAppJS = strings.Replace(uiJS, "__EMBED_FAMILY_ICONS__", familyIconsJSON(),
 // files so the fleet needs only the model-router binary.
 var webUIHTML = strings.NewReplacer(
 	"__EMBED_CSS__", uiCSS,
+	"__EMBED_PIXEL_JS__", uiPixelJS,
 	"__EMBED_MEDIA_CAPTURE_JS__", uiMediaCaptureJS,
 	"__EMBED_JS__", uiAppJS,
 ).Replace(uiIndexHTML)

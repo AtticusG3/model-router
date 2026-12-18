@@ -10,10 +10,12 @@ Tags: `v0.1.0` (back-filled from the merges on `master` up to 2026-11-22, re-poi
 
 ### Added
 
+- Operator UI effects (FX) now animate: a PlanHQ-style 8-bit pixel-block field behind the page that lights up under the pointer and sparkles while idle, a rolling CRT beam with scanlines and vignette, pulsing heading glow, blinking block cursors, status-dot pulse, stat-card sweeps and a CRT power-on and view tune-in. FX defaults off under reduced motion, more contrast and forced colours; switching it on by hand overrides reduced motion for that page load only. Nothing is stored.
 - Optional OpenTelemetry trace export (`otel:` config block and the standard `OTEL_EXPORTER_OTLP_*` env vars), off by default: one OTLP/HTTP JSON span per proxied generation request with GenAI model, token usage, time to first token, duration, target and status, ready for Langfuse v4. Session, user and trace name from `X-Langfuse-*` / `X-Session-Id` headers or body `metadata`; prompt and completion export only with `capture_content: true`; peer spills are exported once. Export never blocks requests: spans drop and are counted on `/metrics` (`model_router_otel_spans_exported_total`, `model_router_otel_spans_dropped_total`). Startup-only, no new dependencies. See `docs/trace-export.md`.
 
 ### Changed
 
+- Operator UI palette and type: deeper screen, three surface steps, hard 8-bit offset drop shadows, larger bold uppercase headings, green-tint labels instead of blue, zebra table rows, and a content column that grows to 2200px with a larger type step on 1800px+ and 2400px+ screens.
 - Converted the six plain-prose image caption enhancer profiles (`z-image`, `z-anime`, `krea2`, `flux2-klein`, `flux3-klein`, `qwen-image-2.1`) from per-profile Go files to embedded text templates under `internal/router/prompts/`.
 - Split `internal/router/router.go` into focused files (`router.go`, `eviction.go`, `local_proxy.go`, `peer_proxy.go`, `catalog_status.go`).
 - Split `internal/config/config.go`, `internal/router/activity.go`, and `internal/router/server.go` into focused files (`schema.go`, `stanza.go`, `parse.go`, `config.go`; `activity.go`, `activity_proxy.go`, `activity_stats.go`, `activity_images.go`, `activity_stream.go`; `wsConn`/`wsFrames` moved to `realtime.go`, `handleMetrics` to `metrics.go`).

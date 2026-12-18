@@ -1673,15 +1673,21 @@
   function say(text,tone){const a=$('msg-alert'),s=$('msg-status');if(tone==='err'){s.textContent='';a.textContent=text;return}a.textContent='';s.className='tone-'+(tone||'info');s.textContent=text}
   const mm=q=>!!(window.matchMedia&&window.matchMedia(q).matches);
   // Effects default off when the OS asks for less motion or more contrast. Not stored: app.js keeps nothing client-side.
-  function fxSet(on){const r=document.documentElement;if(r&&r.classList)r.classList.toggle('fx',on);const b=$('fx-toggle');b.setAttribute('aria-pressed',on?'true':'false');b.textContent='FX '+(on?'on':'off')}
+  // The pixel field always draws its static grid; FX turns on its pointer glow and sparkle.
+  const field=(window.MRPixel&&$('mr-field'))?window.MRPixel.start($('mr-field'),{motion:false}):null;
+  function fxSet(on){const r=document.documentElement;if(r&&r.classList)r.classList.toggle('fx',on);const b=$('fx-toggle');b.setAttribute('aria-pressed',on?'true':'false');b.textContent='FX '+(on?'on':'off');if(field)field.setMotion(on&&(fxForced||!mm('(prefers-reduced-motion: reduce)')))}
+  // The OS setting picks the default only. Turning FX on by hand (button, x or the fx command) is an
+  // explicit choice and overrides reduced motion for this page load (html.fx-force); nothing is stored.
+  let fxForced=false;
   let fxOn=!(mm('(prefers-reduced-motion: reduce)')||mm('(prefers-contrast: more)')||mm('(forced-colors: active)'));
+  function fxToggle(){fxOn=!fxOn;fxForced=fxOn;const r=document.documentElement;if(r&&r.classList)r.classList.toggle('fx-force',fxForced);fxSet(fxOn);say('Effects '+(fxOn?'on':'off')+'.','info')}
   fxSet(fxOn);
-  $('fx-toggle').addEventListener('click',()=>{fxOn=!fxOn;fxSet(fxOn)});
+  $('fx-toggle').addEventListener('click',fxToggle);
   const goView=v=>{const b=document.querySelector('.nav [data-view='+v+']');if(b)b.click()};
   const goTab=t=>{goView('playground');const b=$('pg-tab-'+t);if(b)b.click()};
   const PG_TABS=['chat','image','embeddings','rerank','decision','speech','transcription','video','audiogen','load','realtime'];
   // Commands only navigate or filter; nothing typed here changes router state.
-  const CMDS={1:()=>goView('dashboard'),overview:()=>goView('dashboard'),2:()=>goView('playground'),playground:()=>goView('playground'),3:()=>goView('activity'),activity:()=>goView('activity'),4:()=>goView('logs'),logs:()=>goView('logs'),fx:()=>{fxOn=!fxOn;fxSet(fxOn)}};
+  const CMDS={1:()=>goView('dashboard'),overview:()=>goView('dashboard'),2:()=>goView('playground'),playground:()=>goView('playground'),3:()=>goView('activity'),activity:()=>goView('activity'),4:()=>goView('logs'),logs:()=>goView('logs'),fx:fxToggle};
   PG_TABS.forEach(t=>{CMDS[t]=()=>goTab(t)});
   CMDS.find=q=>{goView('dashboard');$('model-find').value=q;modelQuery=q.toLowerCase();renderModels();say(q?'Find: '+q:'Find cleared.','info')};
   function runCommand(raw){const c=raw.trim().toLowerCase();if(!c)return;const sp=c.indexOf(' '),name=sp<0?c:c.slice(0,sp),arg=sp<0?'':c.slice(sp+1).trim();const f=CMDS[name];if(!f){say('✕ Unknown command "'+c+'". Try: '+Object.keys(CMDS).filter(k=>isNaN(k)).join(', ')+'.','err');return}f(arg);say('Command: '+c)}
@@ -1691,7 +1697,7 @@
     const t=e.target||{},tag=(t.tagName||'').toLowerCase();
     if(e.ctrlKey||e.metaKey||e.altKey||e.defaultPrevented||tag==='input'||tag==='textarea'||tag==='select'||t.isContentEditable)return;
     if(document.querySelector('dialog[open]'))return;
-    const keys={1:()=>goView('dashboard'),2:()=>goView('playground'),3:()=>goView('activity'),4:()=>goView('logs'),'/':()=>cmdEl.focus(),x:()=>{fxOn=!fxOn;fxSet(fxOn)}};
+    const keys={1:()=>goView('dashboard'),2:()=>goView('playground'),3:()=>goView('activity'),4:()=>goView('logs'),'/':()=>cmdEl.focus(),x:fxToggle};
     const f=keys[e.key];if(f){e.preventDefault();f()}
   });
 
