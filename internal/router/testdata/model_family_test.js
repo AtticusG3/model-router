@@ -144,6 +144,11 @@ global.fetch = async (url) => {
   els.models.onclick(btn('load', 'stopped-chat'));
   els.models.onclick(btn('unload', 'running-chat'));
   await new Promise((resolve) => setImmediate(resolve));
+  assert.deepStrictEqual(posts, ['/_router/load {"model_id":"stopped-chat"}'], 'Unload asks before it posts');
+  assert.match(els.models.innerHTML, /Unload running-chat\? Requests in flight fail/);
+  assert.match(els.models.innerHTML, /data-act="unload-no" data-id="running-chat">Keep loaded</);
+  els.models.onclick(btn('unload-yes', 'running-chat'));
+  await new Promise((resolve) => setImmediate(resolve));
   assert.deepStrictEqual(posts, ['/_router/load {"model_id":"stopped-chat"}', '/_router/unload {"model_id":"running-chat"}']);
 
   models.length = 0;
