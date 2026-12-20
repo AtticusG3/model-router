@@ -530,6 +530,9 @@ type Config struct {
 	Discovery Discovery `yaml:"discovery"`
 	// OTel is the optional OpenTelemetry trace export; see otel.go.
 	OTel OTel `yaml:"otel"`
+	// Activity configures the Activity page's on-disk history and which
+	// callers never have bodies captured. See SPEC.md, Activity store.
+	Activity Activity `yaml:"activity"`
 
 	// Derived lookups (populated by Load).
 	stanzaByID map[string]*Stanza
@@ -548,4 +551,44 @@ type VariantSpec struct {
 	Env           []string `yaml:"env"`
 	VramMB        int64    `yaml:"vram_mb"`
 	ContextLength int      `yaml:"context_length"`
+}
+
+// Activity configures the Activity log beyond its in-memory ring.
+type Activity struct {
+	// Store keeps finished rows and captures in an append-only JSON-lines
+	// file so they survive a restart. Off (nil) by default.
+	Store *ActivityStore `yaml:"store"`
+	// NoCapture lists callers whose request and response bodies are never
+	// stored: not in memory, not on disk. Their rows still show timing and
+	// token counts.
+	NoCapture NoCapture `yaml:"no_capture"`
+}
+
+// ActivityStore is the on-disk Activity history.
+type ActivityStore struct {
+	// Path is the JSON-lines file. Required. Rotated files sit beside it as
+	// <path>.1, <path>.2 ...
+	Path string `yaml:"path"`
+	// MaxMB caps the store's total size on disk, oldest file dropped first.
+	// Default 500.
+	MaxMB int64 `yaml:"max_mb"`
+	// MaxAgeDays drops rows older than this. Default 14.
+	MaxAgeDays int `yaml:"max_age_days"`
+}
+
+// NoCapture names callers whose bodies are never stored.
+type NoCapture struct {
+	// KeyEnvs names environment variables, each holding one API key. A
+	// request that presents any of these keys is not captured. The keys are
+	// read when the config loads and never logged or published.
+	KeyEnvs []string `yaml:"key_envs"`
+	// Sources are CIDRs or exact IPs; a request from one (the client address
+	// after trusted_proxies) is not captured.
+	Sources []string `yaml:"sources"`
+	// Peers are node names; a request a peer proxied here is not captured.
+	Peers []string `yaml:"peers"`
+
+	// Keys and SourcePrefixes are KeyEnvs and Sources parsed by Parse.
+	Keys           []string       `yaml:"-"`
+	SourcePrefixes []netip.Prefix `yaml:"-"`
 }

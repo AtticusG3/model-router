@@ -148,6 +148,8 @@ type activityWriter struct {
 	live *InProgressEntry
 	log  *ActivityLog
 	// Precomputed request classification from wrapProxy.
+	// noCap is set when activity.no_capture matched: no body is kept.
+	noCap   bool
 	isGen   bool
 	isImg   bool
 	isAdmin bool
@@ -295,6 +297,7 @@ func (r *Router) wrapProxy(w http.ResponseWriter, req *http.Request, model, targ
 	if isImg {
 		rec.max = maxImageBody
 	}
+	rec.noCap = r.noCapture(req)
 	rec.trace = r.startSpan(req, isGen || isWebsocketUpgrade(req))
 	// Tee the request body as the proxy streams it, instead of reading it all
 	// into memory first, so a large upload is not buffered a second time. An
@@ -307,7 +310,7 @@ func (r *Router) wrapProxy(w http.ResponseWriter, req *http.Request, model, targ
 			Model: model, Target: target, Method: req.Method, Path: req.URL.Path,
 			Started: started, FromPeer: r.fromPeer(req),
 		}
-		if isOriginal {
+		if isOriginal && !rec.noCap {
 			e.Prompt = promptPreview(original.body)
 		}
 		rec.log, rec.live = r.activity, r.activity.begin(e)
@@ -315,7 +318,7 @@ func (r *Router) wrapProxy(w http.ResponseWriter, req *http.Request, model, targ
 	var cap *captureReader
 	if !isOriginal && req.Body != nil && req.Body != http.NoBody {
 		cap = &captureReader{rc: req.Body, max: maxClipSource}
-		if live := rec.live; live != nil {
+		if live := rec.live; live != nil && !rec.noCap {
 			// The proxy reads the body as it starts sending, so the preview
 			// shows within moments of the request starting.
 			// shortcut: no preview for a body over maxClipSource (large vision or upload), parse a prefix if that matters.
@@ -407,6 +410,15 @@ func (r *Router) recordProxy(req *http.Request, rec *activityWriter, started tim
 	}
 	entry.RespBytes = rec.respBytes
 	entry.BodyHash = rec.bodyHash()
+	if rec.noCap {
+		// Keep timing and token counts only: no body, transcript or answer.
+		entry.NoCapture, entry.Decision = true, nil
+		if entry.Media != nil {
+			entry.Media.Text, entry.Media.Playable = "", false
+		}
+		r.activity.record(entry, ActivityCapture{}, nil, "", [2][]preview{})
+		return
+	}
 	reqStr, fields, reqStrs, clipped := clipCaptureWithStrings(reqBody, "request.")
 	// Previews are kept only for a side whose images clipping replaced with
 	// placeholders; images still inline in the capture need none.

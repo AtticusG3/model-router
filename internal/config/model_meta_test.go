@@ -199,3 +199,33 @@ func TestGlobMatch(t *testing.T) {
 		}
 	}
 }
+
+func TestActivityConfig(t *testing.T) {
+	cfg, err := Parse([]byte("activity:\n  store: {path: /tmp/x.jsonl}\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := cfg.Activity.Store; s.MaxMB != 500 || s.MaxAgeDays != 14 {
+		t.Fatalf("defaults = %+v, want 500 MB and 14 days", s)
+	}
+	t.Setenv("MR_TEST_NOCAP", "fictional")
+	cfg, err = Parse([]byte("activity:\n  no_capture: {key_envs: [MR_TEST_NOCAP], sources: [10.99.0.0/16, 203.0.113.5]}\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if nc := cfg.Activity.NoCapture; len(nc.Keys) != 1 || nc.Keys[0] != "fictional" || len(nc.SourcePrefixes) != 2 {
+		t.Fatalf("no_capture = %+v", nc)
+	}
+	for raw, want := range map[string]string{
+		"activity:\n  store: {max_mb: 10}\n":                         "path",
+		"activity:\n  store: {path: /x, max_mb: -1}\n":               "negative",
+		"activity:\n  no_capture: {key_envs: [MR_TEST_UNSET_247]}\n": "MR_TEST_UNSET_247",
+		"activity:\n  no_capture: {key_envs: [\"bad name\"]}\n":      "valid",
+		"activity:\n  no_capture: {sources: [nope]}\n":               "sources",
+		"activity:\n  no_capture: {peers: [\"\"]}\n":                 "peers",
+	} {
+		if _, err := Parse([]byte(raw)); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%q: err = %v, want %q", raw, err, want)
+		}
+	}
+}

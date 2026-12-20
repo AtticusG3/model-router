@@ -239,7 +239,11 @@ localhost, Download works anywhere.
 
 The chat/image selectors keep the current choice across the 3s status poll.
 **Activity** lists proxied generation requests on this node (token stats, charts,
-click a row for request/response). Requests still running, here or on a
+click a row for request/response). With `activity.store` set, history and
+captures are kept on disk and survive a restart, the page charts tokens,
+requests, errors and queue / prefill / decode time per hour, and a capture
+can be deleted. `activity.no_capture` lists keys, addresses or peers whose
+bodies are never kept (SPEC, Activity store). Requests still running, here or on a
 router peer, show above the history with a spinner, elapsed time and tokens so
 far, and turn into the finished row in place. A peer's finished row is the
 summary from its telemetry, with a link to that peer's UI; a request this node

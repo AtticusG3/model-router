@@ -115,6 +115,9 @@ type ActivityEntry struct {
 	// Origin is who sent the request: originLocal for a client of this node,
 	// else the sending peer (FromPeer, or the peer whose telemetry it came from).
 	Origin string `json:"origin"`
+	// NoCapture is set when activity.no_capture matched the caller: no body,
+	// prompt preview, transcript or answer was kept for this row.
+	NoCapture bool `json:"no_capture,omitempty"`
 }
 
 // InProgressEntry is a logged request that has started and not yet finished.
@@ -223,6 +226,10 @@ type ActivityLog struct {
 	captureSz int
 	running   map[int]*InProgressEntry
 	subs      map[chan ActivityEntry]struct{}
+	// store is the on-disk history (activity.store); nil keeps memory only.
+	store *activityStore
+	// series is the hourly totals behind the Activity charts.
+	series *activitySeries
 }
 
 func NewActivityLog() *ActivityLog {
@@ -230,6 +237,7 @@ func NewActivityLog() *ActivityLog {
 		captures: map[int]storedCapture{},
 		running:  map[int]*InProgressEntry{},
 		subs:     map[chan ActivityEntry]struct{}{},
+		series:   newActivitySeries(),
 	}
 }
 
@@ -446,6 +454,15 @@ func (a *ActivityLog) record(entry ActivityEntry, cap ActivityCapture, blob []by
 		a.captureSz += size
 	}
 	a.entries = append(a.entries, entry)
+	a.series.add(entry)
+	if a.store != nil {
+		l := storeLine{E: &entry}
+		if entry.HasCapture {
+			c := cap
+			l.C, l.Blob, l.BlobType = &c, blob, blobType
+		}
+		a.store.append(l)
+	}
 	if len(a.entries) > maxActivityEntries {
 		evicted := a.entries[0]
 		a.entries = a.entries[1:]

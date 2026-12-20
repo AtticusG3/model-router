@@ -449,6 +449,13 @@ func (r *Router) proxyToWriter(w http.ResponseWriter, req *http.Request, baseURL
 			// so the Activity capture records the headers as received.
 			rt.scrubTraceHeaders(r, target)
 			setPeerCredentials(r, rt.peerForTarget(target))
+			// A no-capture client stays no-capture on the peer; a local
+			// backend never sees the mark.
+			if rt.peerForTarget(target) != nil {
+				markNoCapture(r, rt.noCapture(req))
+			} else {
+				r.Header.Del(noCaptureHeader)
+			}
 			if origin := r.Header.Get("Origin"); origin == "" || originMatchesHost(origin, req.Host) {
 				for h := range r.Header {
 					if h == "Origin" || h == "Referer" || strings.HasPrefix(h, "Sec-Fetch-") {

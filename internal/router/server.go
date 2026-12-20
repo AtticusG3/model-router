@@ -47,6 +47,7 @@ func NewHandler(r *Router, logger *Logger) http.Handler {
 		{"/_router/activity/{id}/audio", handleActivityBlob(r)},
 		{"/_router/activity/{id}/image/{side}/{n}", handleActivityBlob(r)},
 		{"/_router/activity/stream", handleActivityStream(r)},
+		{"/_router/activity/series", handleActivitySeries(r)},
 		{"/_router/activity/{id}", handleActivityCapture(r)},
 		{"/_router/activity", handleActivity(r)},
 		{"/_router/telemetry", func(w http.ResponseWriter, req *http.Request) {

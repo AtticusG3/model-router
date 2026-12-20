@@ -104,6 +104,15 @@ start_port: 5800          # base for auto-allocated ports
 reserved_ports: [8081, 6333]
 headroom_mb: 0            # MB left unbooked on every GPU; default 0
 pause_state_file: ""      # optional: keeps operator pauses across restarts
+activity:                 # optional; see Activity store
+  store:                  # off unless set
+    path: /var/lib/model-router/activity.jsonl
+    max_mb: 500           # default 500
+    max_age_days: 14      # default 14
+  no_capture:             # callers whose bodies are never kept
+    key_envs: []          # env vars, each holding one API key
+    sources: []           # CIDRs or IPs (client address after trusted_proxies)
+    peers: []             # node names
 peer_discover_seconds: 3600  # how often discover_models peers are listed again
 max_request_body_mb: 256  # cap on one request body; over it is 413 before any load; default 256
 voice_dir: /opt/ai/state/voices  # enables the router voice library; empty = backend voices only
@@ -1181,6 +1190,8 @@ line lists each peer's skip reason (`cooling`, `telemetry stale`,
 | `GET /logs/stream`, `/logs/stream/proxy`, `/logs/stream/upstream`, `/logs/stream/mesh` | Live plain-text stream: combined, router-only, all backend output, mesh. History first unless `?no-history`. |
 | `GET /logs/stream/{model_id}` | One model's backend output (ids may contain slashes). Unknown id: 404. A model named `proxy`, `upstream` or `mesh` is shadowed by the filter paths. |
 | `GET /_router/activity/stream` | Server-sent events: `snapshot` on connect (same JSON as `GET /_router/activity`), then `done` (one row, same JSON as a list element) each time a row is recorded. `progress` (`{"in_progress":[...]}`) lists the requests running here and on fresh router peers, checked every second and sent when the list changes; a peer entry carries `node` (the peer name). The peer's half of a request forwarded between it and this node is left out, since the local row shows it, and so is an entry whose `from_peer` is another fresh peer, since that sender's row shows it. The snapshot holds local rows only; the page keeps the peer rows it already has. When a peer entry leaves the list and its id is in that peer's telemetry `recent`, a `done` follows built from that summary, with `node` and `peer_url`; one from a stale peer just drops out. A subscriber more than 32 rows behind is disconnected and reconnects for a fresh snapshot; it never holds up recording. `X-Accel-Buffering: no`. |
+| `GET /_router/activity/series?hours=` | Hourly totals per model for the Activity charts, from every stored row (not only the 200 in memory): `requests`, `errors`, `prompt_tokens`, `completion_tokens`, and `queue_ms` / `prefill_ms` / `decode_ms` summed over the `timed` requests that reported upstream timings. `hours` 1 to 336, default 24. |
+| `DELETE /_router/activity/{id}` | Forgets one row's capture (bodies, thumbnail, audio) in memory and in the store; the row stays. 404 when it has none. |
 | `GET /_router/activity`, `GET /_router/activity/{id}`, `GET /_router/activity/{id}/thumb`, `GET /_router/activity/{id}/audio`, `GET /_router/activity/{id}/image/{side}/{n}` | In-memory generation log (`entries`, plus the requests still running as `in_progress`, as in telemetry), request/response captures, and the image thumbnail or speech audio kept for the row (404 when nothing was kept). `image/{side}/{n}` is a preview (JPEG, long edge 1024 px) of base64 image `n` in the request (`side` = `req`) or response (`resp`), numbered as the capture's `[image n: …]` placeholders; previews count towards the 8 MB capture budget and are dropped first when it is full. |
 | `GET /upstream/{model_id}/...` | Strip the prefix and proxy to that local backend. |
 | `GET /ui/` | Embedded operator UI. |
@@ -1319,13 +1330,48 @@ gives a model-less request its default route (see the api_type table in the
 Config section). A request that names a model, or a stanza's explicit
 `match.path_prefix`, still wins over that fallback.
 
+### Activity store
+
+`activity.store` (off by default) writes each finished Activity row, with its
+capture, thumbnail and audio when it has them, to an append-only JSON-lines
+file (mode 0600). No database. On start-up the file is read back: the newest
+200 rows and their captures (within the 8 MB budget) fill the Activity page,
+ids continue after the last stored one, and every stored row counts towards
+the charts. Image previews are not stored.
+
+The live file rotates to `path.1`, `path.2` ... at an eighth of `max_mb`;
+rotated files are dropped oldest first while the total is over `max_mb`
+(default 500) or once they are older than `max_age_days` (default 14), and
+older rows are not restored. A line cut short by a crash is skipped. A store
+that cannot be opened is logged and Activity stays in memory; a write error
+is logged once and never fails a request. The store is opened at start-up;
+a config reload does not move it.
+
+`activity.no_capture` names callers whose bodies are never kept, in memory,
+on disk or in exported trace content: a request presenting a key from
+`key_envs` (each an environment variable holding one key, read when the
+config loads; unset is a config error), from an address in `sources`, or
+proxied here by a node in `peers`. Its row keeps timing and token counts,
+with `no_capture: true`, and no prompt preview, transcript or answer. When
+such a request is spilled to a peer the router adds
+`X-Model-Router-No-Capture: 1`, and the peer keeps no bodies either. A peer
+believes that header only on a request that also carries
+`X-Model-Router-Peer`, and the router strips any client copy before
+forwarding.
+
+The Activity page draws hourly tokens, requests and errors for the last 24
+hours, mean queue, prefill and decode time per model (queue is time to first
+token less prefill), and a per-model table, from
+`/_router/activity/series`. A capture can be deleted from its dialog.
+
 ## Operator UI
 
 `/ui/` is HTML, CSS, and script embedded in the binary. Catalog Load and
 Unload start and stop this node's stanzas only. Choosing a remote `model_id`
 in the Playground is an ordinary `/v1/...` request, so this node
 spills or proxies. Activity keeps the last 200 proxied requests, with at
-most 256 KB per body and 8 MB of captures, in memory only. A JSON body (up to
+most 256 KB per body and 8 MB of captures, in memory, and with
+`activity.store` also on disk (see Activity store). A JSON body (up to
 8 MB buffered, 32 MB for an image response) or SSE stream over 256 KB is
 clipped inside so it still parses: the longest strings are cut to a common
 length with a `…[clipped 1.4 MB]` marker, base64 images become
