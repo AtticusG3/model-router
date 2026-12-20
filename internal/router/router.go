@@ -43,8 +43,10 @@ type Router struct {
 	spawn     spawner              // tests inject a fake; nil uses the GOOS default
 	admitWait chan struct{}        // 1-buffer poke when occupancy/unload may free VRAM
 	shutdown  chan struct{}
-	shutOnce  sync.Once
-	reloader  *config.Reloader // set once at startup, before the server takes requests; nil in most tests
+	// peerCat is what discover_models peers listed (see peer_models.go).
+	peerCat  peerCatalogs
+	shutOnce sync.Once
+	reloader *config.Reloader // set once at startup, before the server takes requests; nil in most tests
 
 	coolMu    sync.Mutex
 	cooldowns map[string]*startCooldown // stanza model id -> failed-start state

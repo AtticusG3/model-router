@@ -89,6 +89,9 @@ func main() {
 	// LAN peer discovery: immediate scan, then a 30s..10min backoff timer.
 	go router.NewDiscoverer(r.Config, r, logger).Run(ctx)
 
+	// Model lists of openai peers with discover_models: start-up, then hourly.
+	go r.RunPeerDiscovery(ctx)
+
 	// Catalog hub data (catalog.hub: Hugging Face / ModelScope), looked up in the background.
 	go r.RunHub(ctx)
 

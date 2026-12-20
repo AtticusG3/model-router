@@ -179,7 +179,10 @@ A client's key is for this router only. Its `Authorization`, `x-api-key` and
 router or OpenAI-compatible upstream alike, including model loads, job polls and
 the telemetry poll. A peer that needs a key gets its own: set `api_key_env` on
 the peer to the name of an environment variable holding it, and the router
-sends it as `Authorization: Bearer`. Config check fails if that variable is
+sends it as `Authorization: Bearer`. An OpenAI-compatible peer can also fill
+its model list itself: `discover_models: true` with `include` globs (required)
+and optional `exclude` fetches the peer's list hourly and keeps the last good
+one if a fetch fails (SPEC, Peer model discovery). Config check fails if that variable is
 unset, naming the variable and never the value. This node's own backends still
 receive the client's header (a `llama-server --api-key` needs it, and it does
 not leave the host).
