@@ -14,31 +14,31 @@ Nothing yet.
 
 ### Security
 
-- Client API keys no longer reach peers (#243). Before, a key sent to this router was forwarded to any peer it spilled to, including hosted upstreams such as OpenRouter. Now `Authorization`, `x-api-key` and `Proxy-Authorization` are stripped on every peer request, and a peer that needs a key gets its own from `api_key_env`. No action needed unless a peer relied on the forwarded key: give it `api_key_env`.
+- Client API keys no longer reach peers (#243, PR #249). Before, a key sent to this router was forwarded to any peer it spilled to, including hosted upstreams such as OpenRouter. Now `Authorization`, `x-api-key` and `Proxy-Authorization` are stripped on every peer request, and a peer that needs a key gets its own from `api_key_env`. No action needed unless a peer relied on the forwarded key: give it `api_key_env`.
 
 ### Breaking
 
-- The `-overlay` command-line flag is removed. A unit that passes it fails to start with `flag provided but not defined: -overlay`. Fix: merge the overlay file into the main config and drop the flag from `ExecStart`. Configs that still carry the retired `pools:`, `filters:` or `catalog.metadata_url` keys load as before; the keys are ignored.
+- The `-overlay` command-line flag is removed (cleanup of unused config loaders). A unit that passes it fails to start with `flag provided but not defined: -overlay`. Fix: merge the overlay file into the main config and drop the flag from `ExecStart`. Configs that still carry the retired `pools:`, `filters:` or `catalog.metadata_url` keys load as before; the keys are ignored.
 
 ### Added
 
-- Activity history survives a restart (#247): set `activity.store`. The page gains hourly charts of tokens, requests, errors and queue / prefill / decode time, and a capture can be deleted. `activity.no_capture` lists keys, addresses or peers whose bodies are never kept.
-- Pause and resume a node or one model (#245) from the dashboard or `POST /_router/pause` and `/_router/resume`. Running requests finish; new ones go to a peer or get `503`. Add `pause_state_file` to keep a pause across restarts.
-- A model that won't fit in free VRAM can start as a smaller variant (#244) instead of evicting other models: list `variants` on the stanza, largest first.
-- OpenAI-compatible peers can list their own models (#246): `discover_models: true` with `include` globs, refreshed hourly.
-- Per-model sampling defaults (#241): `sampling_defaults` fills only the values a request leaves out.
-- `/v1/models` reports context length, max output, modalities and supported parameters (#241), in OpenRouter field names.
-- Optional OpenTelemetry trace export to Langfuse or any OTLP endpoint: `otel:` block, off by default. See `docs/trace-export.md`.
-- Animated retro effects in the operator UI. Off under reduced motion and forced colours.
+- Activity history survives a restart (#247, PR #253): set `activity.store`. The page gains hourly charts of tokens, requests, errors and queue / prefill / decode time, and a capture can be deleted. `activity.no_capture` lists keys, addresses or peers whose bodies are never kept.
+- Pause and resume a node or one model (#245, PR #250) from the dashboard or `POST /_router/pause` and `/_router/resume`. Running requests finish; new ones go to a peer or get `503`. Add `pause_state_file` to keep a pause across restarts.
+- A model that won't fit in free VRAM can start as a smaller variant (#244, PR #252) instead of evicting other models: list `variants` on the stanza, largest first.
+- OpenAI-compatible peers can list their own models (#246, PR #251): `discover_models: true` with `include` globs, refreshed hourly.
+- Per-model sampling defaults (#241, PR #242): `sampling_defaults` fills only the values a request leaves out.
+- `/v1/models` reports context length, max output, modalities and supported parameters (#241, PR #242), in OpenRouter field names.
+- Optional OpenTelemetry trace export to Langfuse or any OTLP endpoint (#238, PR #239): `otel:` block, off by default. See `docs/trace-export.md`.
+- Animated retro effects in the operator UI (PR #240). Off under reduced motion and forced colours.
 
 ### Changed
 
-- The operator UI has a new palette and larger type, and uses the full width of wide screens.
+- The operator UI has a new palette and larger type, and uses the full width of wide screens (PRs #230 to #234).
 
 ### Fixed
 
 - `/v1/models` returned `"data": null` instead of `[]` when no models were listed.
-- A launch command wrapped in `taskset -c` reported the CPU list as the model's context length.
+- A launch command wrapped in `taskset -c` reported the CPU list as the model's context length (PR #242).
 - After deleting an async job, a client that checked straight away could still see the model as busy.
 - Rare crashes when a backend restarted while being stopped, or a voice clip was read while being deleted.
 
