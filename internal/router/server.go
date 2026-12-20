@@ -20,6 +20,10 @@ func NewHandler(r *Router, logger *Logger) http.Handler {
 		{"/_router/load", handleLoad(r)},
 		{"/_router/unload", handleUnload(r)},
 		{"/_router/reload", handleReload(r)},
+		{"/_router/pause", handlePause(r, true)},
+		{"/_router/pause/{model_id...}", handlePause(r, true)},
+		{"/_router/resume", handlePause(r, false)},
+		{"/_router/resume/{model_id...}", handlePause(r, false)},
 		{"/_router/status", handleStatus(r)},
 		{"/_router/backend-metrics", func(w http.ResponseWriter, req *http.Request) {
 			writeJSON(w, map[string]any{"backends": r.BackendSummaries()})
@@ -111,6 +115,7 @@ func handleStatus(r *Router) http.HandlerFunc {
 			"peers_fresh": fresh,
 			"discovered":  r.DiscoveredPeers(),
 			"reload":      r.reloadStatus(),
+			"paused":      r.PauseState(),
 			"jobs":        r.RunningJobs(),
 		})
 	}
@@ -124,6 +129,10 @@ func handleLoad(r *Router) http.HandlerFunc {
 		}
 		id, ok := decodeModelID(w, req)
 		if !ok || r.refuseUnshared(w, req, id) {
+			return
+		}
+		if err := r.pausedRefusal(r.canonicalID(id)); err != nil {
+			writePaused(w, err)
 			return
 		}
 		if err := r.HandleLoad(req.Context(), id); err != nil {

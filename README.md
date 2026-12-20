@@ -91,6 +91,7 @@ Flags: `-config` (default `/opt/ai/config/model-router.yaml`), `-listen`
 | `/sdapi/v1/*` | sd.cpp/A1111 passthrough |
 | `/v1/models` | unique mesh models (local + reachable remotes, no selectors), each with OpenRouter-style deployment metadata: `context_length`, `max_completion_tokens`, `architecture` modalities, `thinking_levels`, `supported_parameters`, `default_parameters` (omitted when unknown; SPEC, Model metadata) |
 | `/_router/load`, `/_router/unload` | local-only control (this node's admission; peers call these) |
+| `/_router/pause[/{model_id}]`, `/_router/resume[/{model_id}]` | operator pause: no new work on the node or a model, running requests finish, clients spill to peers, optional `?unload=true`; kept across restarts with `pause_state_file` |
 | `/_router/status`, `/_router/telemetry`, `/_router/logs` | status, peer telemetry, router/upstream/mesh rings, backend `/metrics` scrapes |
 | `/logs`, `/logs/stream[/proxy\|/upstream\|/mesh\|/{model_id}]` | plain-text logs: `/logs` is the buffer, the stream paths stay open (history first unless `?no-history`) |
 | `/_router/logs/{model_id}` | one model's ring as JSON, for the Logs page when a proxy buffers the live stream |

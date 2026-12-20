@@ -479,6 +479,9 @@ type Config struct {
 	// HeadroomMB is memory left unbooked on every GPU. Admission and every
 	// published free figure subtract it; vram_mb is unchanged. Default 0.
 	HeadroomMB int64 `yaml:"headroom_mb"`
+	// PauseStateFile keeps operator pauses (POST /_router/pause) across
+	// restarts. Empty = pauses live in memory only.
+	PauseStateFile string `yaml:"pause_state_file"`
 	// PeerDiscoverSeconds is how often openai peers with discover_models are
 	// listed again. Default 3600.
 	PeerDiscoverSeconds int `yaml:"peer_discover_seconds"`

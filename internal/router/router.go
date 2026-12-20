@@ -43,6 +43,8 @@ type Router struct {
 	spawn     spawner              // tests inject a fake; nil uses the GOOS default
 	admitWait chan struct{}        // 1-buffer poke when occupancy/unload may free VRAM
 	shutdown  chan struct{}
+	// pause is the operator pause state (see pause.go); not config.
+	pause pauses
 	// peerCat is what discover_models peers listed (see peer_models.go).
 	peerCat  peerCatalogs
 	shutOnce sync.Once
@@ -114,6 +116,7 @@ func New(cfg *config.Config, logger *Logger, node string) *Router {
 	}
 	r.imageSteps = r.defaultImageSteps
 	r.cfgp.Store(cfg)
+	r.loadPause(cfg.PauseStateFile)
 	return r
 }
 
