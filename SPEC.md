@@ -1396,6 +1396,26 @@ and `admin` for `POST /v1/audio/voices` and `DELETE /v1/audio/voices/{id}`.
 `decision` summary next to its token stats (see Decision models).
 It resets on restart. Authorization and cookie headers are not stored.
 
+**Themes and saved settings (#254).** A Theme control in the top bar offers
+Green, Light and Dark. Green is the retro phosphor look with effects (FX).
+Light and Dark are plain themes after the GOV.UK Design System: one
+sans-serif face at 16px, sentence case, underlined links, flat controls, a
+yellow and black focus ring, 1px borders, no animation, and every text and
+control colour at WCAG 2.2 AA contrast or better. In Light and Dark the FX
+toggle is hidden and the pixel field is stopped.
+
+With no saved choice the UI follows the computer's light or dark setting;
+Green is only ever picked by hand. A small script in `<head>` applies the
+theme before the page draws, so there is no flash of the wrong theme. The
+browser keeps two settings and nothing else, in `localStorage`:
+`model-router.theme` (`green`, `light` or `dark`) and `model-router.fx`
+(`on` or `off`, saved by the FX button, the `x` key and the `fx` command).
+With no saved FX value, FX is on unless the computer asks for reduced
+motion, more contrast or forced colours; a saved value wins over that.
+Choosing Light or Dark leaves the saved FX value alone, so Green gets it
+back. If browser storage is blocked, the UI still works and just doesn't
+remember.
+
 **Catalog metadata.** Catalog rows are filled from the model's own repo on
 Hugging Face, with ModelScope as the alternative, when `catalog.hub` is on
 (it is off by default, which makes no hub request). Each row's repo is the

@@ -100,10 +100,13 @@ func TestEmbeddedUIPlaygroundHistory(t *testing.T) {
 			}
 		}
 	}
-	for _, gone := range []string{"localStorage", "indexedDB"} {
-		if strings.Contains(uiJS, gone) {
-			t.Errorf("app.js uses %s", gone)
-		}
+	// History never reaches browser storage: the only localStorage use is the
+	// theme and FX store helper, and TestEmbeddedUIThemeWiring pins its two keys.
+	if strings.Contains(uiJS, "indexedDB") {
+		t.Error("app.js uses indexedDB")
+	}
+	if n := strings.Count(uiJS, "localStorage."); n != 2 {
+		t.Errorf("app.js makes %d localStorage calls; only the theme and FX store helper's 2 are allowed", n)
 	}
 	video := strings.Count(uiJS, "sessionStorage.getItem(VIDEO_JOB_KEY)") +
 		strings.Count(uiJS, "sessionStorage.setItem(VIDEO_JOB_KEY,") +
@@ -608,5 +611,51 @@ func TestEmbeddedUIFamilyIcons(t *testing.T) {
 		if !strings.Contains(webUIHTML, want) {
 			t.Errorf("embedded UI missing %q", want)
 		}
+	}
+}
+
+// Themes (#254): the switcher, start-up and the saved FX choice under the real
+// app.js, each scenario in a fresh sandbox.
+func TestEmbeddedUIThemeSwitcher(t *testing.T) {
+	runUIScript(t, "theme_ui_test.js")
+}
+
+// The theme is set before first paint, the switcher is a labelled radio group,
+// and browser storage holds two keys only: model-router.theme and
+// model-router.fx. pixel.js keeps no state at all.
+func TestEmbeddedUIThemeWiring(t *testing.T) {
+	for _, want := range []string{
+		`<fieldset class="theme-switch" id="theme-switch"><legend class="vh">Theme</legend>`,
+		`<input type="radio" name="theme" value="green">`, `<input type="radio" name="theme" value="light">`, `<input type="radio" name="theme" value="dark">`,
+		"localStorage.getItem('model-router.theme')", "matchMedia('(prefers-color-scheme: light)')",
+		"html[data-theme=light]{", "html[data-theme=dark]{", "--chart-gen:", ".fx-toggle[hidden]{display:none}",
+	} {
+		if !strings.Contains(webUIHTML, want) {
+			t.Errorf("embedded UI missing %q", want)
+		}
+	}
+	// The head script runs before the stylesheet so there is no flash of Green.
+	if h, c := strings.Index(webUIHTML, "localStorage.getItem('model-router.theme')"), strings.Index(webUIHTML, "<style>"); h < 0 || h > c {
+		t.Error("theme script must come before the stylesheet in <head>")
+	}
+	allowed := strings.Count(uiJS, "localStorage.getItem(k)") + strings.Count(uiJS, "localStorage.setItem(k,v)")
+	if n := strings.Count(uiJS, "localStorage."); n != allowed || allowed != 2 {
+		t.Errorf("app.js makes %d localStorage calls; only the store helper's get and set (2) are allowed", n)
+	}
+	for _, k := range []string{"THEME_KEY='model-router.theme'", "FX_KEY='model-router.fx'"} {
+		if !strings.Contains(uiJS, k) {
+			t.Errorf("app.js missing %q", k)
+		}
+	}
+	if n := strings.Count(uiJS, "store.set("); n != 2 {
+		t.Errorf("app.js saves in %d places; only the theme choice and the FX toggle may", n)
+	}
+	for _, k := range []string{"store.set(THEME_KEY,", "store.set(FX_KEY,"} {
+		if !strings.Contains(uiJS, k) {
+			t.Errorf("app.js missing %q", k)
+		}
+	}
+	if strings.Contains(uiJS, "indexedDB") || strings.Contains(uiJS, "document.cookie") {
+		t.Error("app.js uses indexedDB or cookies")
 	}
 }

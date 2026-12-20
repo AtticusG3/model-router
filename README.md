@@ -99,7 +99,7 @@ Flags: `-config` (default `/opt/ai/config/model-router.yaml`), `-listen`
 | `/_router/activity`, `/_router/activity/{id}`, `/_router/activity/{id}/thumb`, `/_router/activity/{id}/audio`, `/_router/activity/{id}/image/{side}/{n}` | in-memory generation request log, request/response captures, the image thumbnail or speech audio, and request (`req`) or response (`resp`) image previews |
 | `/v1/videos`, `/v1/videos/{id}[/content]` | async video jobs: create (JSON or multipart with `input_reference`), poll, fetch, delete |
 | `/v1/audio/generations`, `/v1/audio/generations/{id}[/content]` | async music and sound-effect jobs, same job shape as video: create (JSON, or multipart with a reference clip), poll, fetch, delete |
-| `/ui/` | embedded operator WebUI (dashboard, activity, controls, Playground tabs including music and sound effects, logs/metrics) |
+| `/ui/` | embedded operator WebUI (dashboard, activity, controls, Playground tabs including music and sound effects, logs/metrics), with a Green, Light or Dark theme |
 | `/health`, `/metrics` | health + Prometheus (up, running models, GPU free/reclaim, peer freshness, tokens by kind incl. prompt cache hits, prefill/decode phase tokens and seconds; `model_router_otel_*` export counters when `otel:` is on) |
 
 ## Video
