@@ -70,6 +70,14 @@ type Router struct {
 	// hub is the last good catalog.hub data by "<hub>:<repo>"; nil when off.
 	hub atomic.Pointer[map[string]hubEntry]
 
+	// metaMu guards backendCtx: the context window each local model's
+	// backend reported when it last came up (see probeBackendContext).
+	metaMu     sync.Mutex
+	backendCtx map[string]backendCtx
+	// ctxProbed is the readyAt of the backend start each model was last
+	// probed for, so one start is asked once.
+	ctxProbed map[string]time.Time
+
 	// tracer exports one OTLP span per proxied generation request; nil when
 	// otel is off. Set once by StartTracing before the server takes requests.
 	tracer       *tracing.Exporter

@@ -99,6 +99,13 @@ func (m *Managed) proxy() string {
 	return m.proxyURL
 }
 
+// readyTime is when the backend last reported healthy; zero if never.
+func (m *Managed) readyTime() time.Time {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.readyAt
+}
+
 // markUsed resets the idle-TTL stale clock. Pool occupancy lives on Router.
 func (m *Managed) markUsed() {
 	m.mu.Lock()

@@ -27,8 +27,12 @@ type Telemetry struct {
 	Catalog []string `json:"catalog,omitempty"`
 	// HFRepos is each local stanza's Hugging Face repo id, so a peer's catalog
 	// can look it up. Older peers omit it.
-	HFRepos   map[string]string `json:"hf_repos,omitempty"`
-	Timestamp int64             `json:"timestamp"`
+	HFRepos map[string]string `json:"hf_repos,omitempty"`
+	// ModelMeta is each shared stanza's deployment metadata (context, limits,
+	// modalities, defaults), so a peer's /v1/models row carries it. Older
+	// peers omit it.
+	ModelMeta map[string]*PublishedMeta `json:"model_meta,omitempty"`
+	Timestamp int64                     `json:"timestamp"`
 	// InProgress is the node's running logged requests and Recent its newest
 	// finished rows; node plus id keys a request across the mesh.
 	InProgress []InProgressEntry `json:"in_progress,omitempty"`

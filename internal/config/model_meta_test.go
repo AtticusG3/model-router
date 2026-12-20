@@ -1,0 +1,111 @@
+package config
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func parseOneStanza(t *testing.T, extra string) (*Stanza, error) {
+	t.Helper()
+	cfg, err := Parse([]byte("start_port: 5900\nstanzas:\n  - model_id: m\n    command: \"x --port {port}\"\n    vram_mb: 0\n" + extra))
+	if err != nil {
+		return nil, err
+	}
+	return cfg.Stanza("m"), nil
+}
+
+func TestSamplingDefaultsParse(t *testing.T) {
+	s, err := parseOneStanza(t, "    sampling_defaults: {temperature: 0.6, top_p: 0.95, top_k: 20, min_p: 0}\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]float64{"temperature": 0.6, "top_p": 0.95, "top_k": 20, "min_p": 0}
+	if len(s.SamplingDefaults) != len(want) {
+		t.Fatalf("sampling_defaults = %v, want %v", s.SamplingDefaults, want)
+	}
+	for k, v := range want {
+		if got, ok := s.SamplingDefaults[k]; !ok || got != v {
+			t.Errorf("%s = %v (set %v), want %v", k, got, ok, v)
+		}
+	}
+}
+
+func TestSamplingDefaultsOffWhenAbsent(t *testing.T) {
+	s, err := parseOneStanza(t, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(s.SamplingDefaults) != 0 {
+		t.Fatalf("sampling_defaults = %v, want none", s.SamplingDefaults)
+	}
+}
+
+func TestSamplingDefaultsRejectUnknownKey(t *testing.T) {
+	_, err := parseOneStanza(t, "    sampling_defaults: {temprature: 0.6}\n")
+	if err == nil || !strings.Contains(err.Error(), "temprature") {
+		t.Fatalf("err = %v, want it to name the unknown key", err)
+	}
+}
+
+func TestGenerationConfigSeedsMissingDefaults(t *testing.T) {
+	dir := t.TempDir()
+	gc := filepath.Join(dir, "generation_config.json")
+	if err := os.WriteFile(gc, []byte(`{"do_sample": true, "temperature": 1.0, "top_p": 0.95, "top_k": 64, "bos_token_id": 2, "repetition_penalty": 1.05}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s, err := parseOneStanza(t, "    generation_config: "+gc+"\n    sampling_defaults: {temperature: 0.6}\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.SamplingDefaults["temperature"] != 0.6 {
+		t.Errorf("temperature = %v, want the stanza's 0.6 to win", s.SamplingDefaults["temperature"])
+	}
+	if s.SamplingDefaults["top_p"] != 0.95 || s.SamplingDefaults["top_k"] != 64 || s.SamplingDefaults["repetition_penalty"] != 1.05 {
+		t.Errorf("seeded defaults = %v", s.SamplingDefaults)
+	}
+	if _, ok := s.SamplingDefaults["bos_token_id"]; ok {
+		t.Errorf("non-sampling key imported: %v", s.SamplingDefaults)
+	}
+}
+
+func TestGenerationConfigGreedyImportsNothing(t *testing.T) {
+	gc := filepath.Join(t.TempDir(), "generation_config.json")
+	if err := os.WriteFile(gc, []byte(`{"do_sample": false, "temperature": 0.7}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s, err := parseOneStanza(t, "    generation_config: "+gc+"\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(s.SamplingDefaults) != 0 {
+		t.Fatalf("do_sample false imported %v", s.SamplingDefaults)
+	}
+}
+
+func TestGenerationConfigMissingFileFails(t *testing.T) {
+	_, err := parseOneStanza(t, "    generation_config: /nonexistent/generation_config.json\n")
+	if err == nil || !strings.Contains(err.Error(), "generation_config") {
+		t.Fatalf("err = %v, want a generation_config error", err)
+	}
+}
+
+func TestModelMetaFieldsValidate(t *testing.T) {
+	s, err := parseOneStanza(t, "    context_length: 131072\n    max_completion_tokens: 32768\n    thinking_levels: [low, medium, high, xhigh]\n    supported_parameters: [temperature, tools]\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.ContextLength != 131072 || s.MaxCompletionTokens != 32768 || len(s.ThinkingLevels) != 4 || len(s.SupportedParameters) != 2 {
+		t.Fatalf("parsed %+v", s)
+	}
+	for _, bad := range []string{
+		"    context_length: -1\n",
+		"    max_completion_tokens: -5\n",
+		"    thinking_levels: [extreme]\n",
+	} {
+		if _, err := parseOneStanza(t, bad); err == nil {
+			t.Errorf("%q parsed, want an error", strings.TrimSpace(bad))
+		}
+	}
+}

@@ -267,6 +267,7 @@ func (r *Router) TelemetrySnapshot() *Telemetry {
 		Models:       models,
 		Catalog:      r.localModelIDs(),
 		HFRepos:      r.localHFRepos(),
+		ModelMeta:    r.localModelMeta(),
 		Timestamp:    now.Unix(),
 	}
 	if r.activity != nil {

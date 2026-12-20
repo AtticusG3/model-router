@@ -82,8 +82,12 @@ func (r *Router) catalogInfo(id string, s *config.Stanza) (*Family, *ModelInfo) 
 		}
 		info.Steps, _ = strconv.Atoi(commandFlag(s.Command, "--steps"))
 	} else {
-		if n, _ := strconv.Atoi(commandFlag(s.Command, "--ctx-size", "-c")); n > 0 {
-			info.ContextLength = n
+		// The deployment's own context beats the hub's lab limit. id is a
+		// local stanza only when s is one (a remote row passes a bare stanza).
+		if s.Command != "" {
+			if n := r.deployedContext(id, s); n > 0 {
+				info.ContextLength = n
+			}
 		}
 		if m := quantRe.FindStringSubmatch(commandFlag(s.Command, "--model", "-m")); m != nil {
 			info.Quant = strings.ToUpper(m[1])

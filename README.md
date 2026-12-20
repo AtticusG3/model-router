@@ -6,7 +6,7 @@ entirely from a YAML config. See `SPEC.md` (goals/architecture), `PLAN.md` (flee
 `docs/vram-fit-ladder.md` (shared `model_id`s and how to fit a weight on a GPU).
 The full docs map is [docs/README.md](docs/README.md).
 
-> **Last reviewed:** 2026-12-18
+> **Last reviewed:** 2026-12-22
 
 ## What it does
 
@@ -89,7 +89,7 @@ Flags: `-config` (default `/opt/ai/config/model-router.yaml`), `-listen`
 |------|---------|
 | `/v1/chat/completions`, `/v1/completions`, `/v1/responses`, `/v1/messages`, `/v1/embeddings`, `/v1/rerank`, `/v1/images/*`, `/infill`, `/completion` | OpenAI/llama-server passthrough |
 | `/sdapi/v1/*` | sd.cpp/A1111 passthrough |
-| `/v1/models` | unique mesh models (local + reachable remotes, no selectors) |
+| `/v1/models` | unique mesh models (local + reachable remotes, no selectors), each with OpenRouter-style deployment metadata: `context_length`, `max_completion_tokens`, `architecture` modalities, `thinking_levels`, `supported_parameters`, `default_parameters` (omitted when unknown; SPEC, Model metadata) |
 | `/_router/load`, `/_router/unload` | local-only control (this node's admission; peers call these) |
 | `/_router/status`, `/_router/telemetry`, `/_router/logs` | status, peer telemetry, router/upstream/mesh rings, backend `/metrics` scrapes |
 | `/logs`, `/logs/stream[/proxy\|/upstream\|/mesh\|/{model_id}]` | plain-text logs: `/logs` is the buffer, the stream paths stay open (history first unless `?no-history`) |
@@ -253,7 +253,11 @@ Per-node YAML with `stanzas` (SPEC schema + `device`, `aliases`, `env`,
 proxy-only upstreams like openrouter), `preload`, `catalog`, `telemetry`
 tuning, `discovery` and optional `otel` trace export (one OpenTelemetry span
 per proxied request to Langfuse or any OTLP/HTTP collector, off by default;
-see [Trace export](docs/trace-export.md)). Tracked fleet configs are in `configs/` (plus
+see [Trace export](docs/trace-export.md)). A stanza can also set recommended
+sampling values (`sampling_defaults`, optionally per thinking level or seeded
+from a `generation_config.json`), applied only to the fields a request leaves
+out, and the deployment limits `/v1/models` publishes (`context_length`,
+`max_completion_tokens`, `thinking_levels`); see SPEC, Model metadata. Tracked fleet configs are in `configs/` (plus
 `qwen-fixed-chat-template.jinja` for Qwen 3.5/3.6/3.8 llama-server
 stanzas); they carry placeholder addresses, so substitute real addresses before
 copying one onto a node. The deploy procedure, the tracked-vs-live diff and the

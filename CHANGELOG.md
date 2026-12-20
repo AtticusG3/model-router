@@ -10,6 +10,9 @@ Tags: `v0.1.0` (back-filled from the merges on `master` up to 2026-11-22, re-poi
 
 ### Added
 
+- Per-model recommended sampling values (#241): stanza `sampling_defaults` (`temperature`, `top_p`, `top_k`, `min_p`, `typical_p`, presence, frequency and repetition penalties), optional `thinking_sampling_defaults` per `reasoning_effort` level, and optional seeding from a Hugging Face `generation_config.json`. Applied only to the fields a generation request leaves out; a client value, even `null`, always wins. Off unless configured, and the body is otherwise passed on byte for byte.
+- `/v1/models` deployment metadata in OpenRouter field names (#241): `context_length` (stanza, else what the running backend reports via `/props` or `/v1/models`, else `--ctx-size`), `max_completion_tokens`, `top_provider`, `architecture` input and output modalities, `thinking_levels`, `supported_parameters`, `default_parameters` and `meta.modelrouter.hf_repo`. Omitted when unknown. Peers advertise it in telemetry (`model_meta`), so remote rows carry it too.
+
 - Operator UI effects (FX) now animate: a PlanHQ-style 8-bit pixel-block field behind the page that lights up under the pointer and sparkles while idle, a rolling CRT beam with scanlines and vignette, pulsing heading glow, blinking block cursors, status-dot pulse, stat-card sweeps and a CRT power-on and view tune-in. FX defaults off under reduced motion, more contrast and forced colours; switching it on by hand overrides reduced motion for that page load only. Nothing is stored.
 - Optional OpenTelemetry trace export (`otel:` config block and the standard `OTEL_EXPORTER_OTLP_*` env vars), off by default: one OTLP/HTTP JSON span per proxied generation request with GenAI model, token usage, time to first token, duration, target and status, ready for Langfuse v4. Session, user and trace name from `X-Langfuse-*` / `X-Session-Id` headers or body `metadata`; prompt and completion export only with `capture_content: true`; peer spills are exported once. Export never blocks requests: spans drop and are counted on `/metrics` (`model_router_otel_spans_exported_total`, `model_router_otel_spans_dropped_total`). Startup-only, no new dependencies. See `docs/trace-export.md`.
 
@@ -22,6 +25,8 @@ Tags: `v0.1.0` (back-filled from the merges on `master` up to 2026-11-22, re-poi
 - Archived one-off `deploy/` benchmark/graft scripts, unused `llama-server.wrapper.*` files, `overlay-split.py`, and offline `nugget` files under `archive/` for 90-day retention (eligible for deletion after 2027-03-13).
 
 ### Fixed
+
+- The catalog's context length no longer reads a `taskset -c` CPU list (or another launch wrapper's `-c`) as the model's `-c` context size.
 
 - Fixed a `stopCh`/`stopOnce` data race in `Managed` crash-restart vs `Stop`, and guarded `StateRunning` against concurrent `StateStopping`.
 - Fixed a voice library torn-read race by using `sync.RWMutex` and removing `.json` sidecars before `.wav` clips on delete.

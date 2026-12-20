@@ -1,6 +1,6 @@
 # Model Router: SPEC
 
-> **Last reviewed:** 2026-12-13
+> **Last reviewed:** 2026-12-22
 
 Internal tool. Not a public repo. Replaces llama-swap fleet-wide (Nomad, Buster,
 Nugget, Digger, Gareth's homelab). One static binary, same build on every node.
@@ -153,6 +153,14 @@ stanzas:
     peer_spill: auto       # auto | on_failure | never; see Local below
     share: true            # false keeps this model off the mesh; see Peer
     max_request_body_mb: 256  # optional: override the top-level body cap
+    context_length: 0      # optional: usable context published on /v1/models; 0 = backend, then --ctx-size
+    max_completion_tokens: 0      # optional: output cap published on /v1/models; 0 = not published
+    thinking_levels: []    # optional: minimal | low | medium | high | xhigh
+    supported_parameters: []      # optional: replaces the derived list on /v1/models
+    sampling_defaults: {temperature: 0.6, top_p: 0.95, top_k: 20}  # optional: set-if-absent; see Model metadata
+    thinking_sampling_defaults:   # optional: per thinking level, over sampling_defaults
+      high: {temperature: 1.0}
+    generation_config: ""  # optional: HF generation_config.json; fills sampling_defaults keys left out
     port: 5901             # 0 = next free port from start_port
     proxy: ""              # default http://127.0.0.1:{port}; forbidden when max_instances > 1
 
@@ -1152,7 +1160,7 @@ line lists each peer's skip reason (`cooling`, `telemetry stale`,
 | Path | Purpose |
 |------|---------|
 | `/v1/*`, `/v/*`, `/sdapi/v1/*`, `/rerank`, `/reranking`, `/infill`, `/completion`, `/props`, `/slots`, `/tokenize`, `/detokenize`, `/apply-template` | Passthrough to the resolved backend. `/` is the same when a model id is present. |
-| `/v1/models` | One row per mesh `model_id`: every local stanza, plus models listed by fresh router peers and by openai peers. No aliases, no pools, no `peer/model` ids. |
+| `/v1/models` | One row per mesh `model_id`: every local stanza, plus models listed by fresh router peers and by openai peers. No aliases, no pools, no `peer/model` ids. Rows carry deployment metadata (`context_length`, `max_completion_tokens`, `architecture`, `supported_parameters`, `default_parameters`, ...); see Model metadata. |
 | `POST /_router/load`, `POST /_router/unload` | This node's admission. Body `{"model_id":"..."}`. Unload of a model id stops every instance. |
 | `GET`, `DELETE /v1/videos/{id}` and `/v1/audio/generations/{id}`, `GET .../{id}/content` | Async job follow-ups, routed by job id to the instance or peer that owns the job. Unknown id: 404. See Async jobs. |
 | `GET /_router/status` | Node name, catalog, local telemetry, cached peers, running async jobs per model (`jobs`). |
@@ -1168,6 +1176,56 @@ line lists each peer's skip reason (`cooling`, `telemetry stale`,
 | `GET /ui/` | Embedded operator UI. |
 | `GET /health` | `OK`. |
 | `GET /metrics` | Prometheus: up, running models, running async jobs per model, GPU free and reclaimable, peer freshness, requests, latency, tokens by kind (`prompt` includes cache hits, `cached`, `completion`), and prefill/decode phase tokens and seconds (`model_router_phase_tokens_total` / `model_router_phase_seconds_total{phase="prefill"|"decode"}`; tokens ÷ seconds is pp or tg speed). |
+
+### Model metadata
+
+Each `/v1/models` row keeps `id`, `object`, `created`, `owned_by`, `name`,
+`capabilities`, `status` and `meta`, and adds the deployment facts proxies and
+coding agents read, in OpenRouter's field names. Every field is optional: it is
+omitted when unknown, never guessed, and standard OpenAI clients ignore it.
+
+| Field | Source |
+|---|---|
+| `context_length` | The stanza's `context_length`; else what the running backend reported (`/props` `default_generation_settings.n_ctx`, then `/v1/models` `meta.n_ctx` or `max_model_len`); else `--ctx-size` / `-c` in the command, read after any `taskset`, `numactl`, `nice` or `env` wrapper. A hub's lab limit is never used. Text, embedding and rerank models only. |
+| `max_completion_tokens` | The stanza's `max_completion_tokens`. |
+| `top_provider` | `context_length` and `max_completion_tokens` again, in OpenRouter's nested form. |
+| `architecture.input_modalities` / `output_modalities` | From `api_type` and `capabilities`: a chat model takes `text` plus `image` (`vision`), `audio` (`audio_in`) and `video` (`video_in`), and gives `text` plus `audio` (`audio_out`). |
+| `thinking_levels` | The stanza's `thinking_levels`. |
+| `supported_parameters` | The stanza's list; else, for a text model, `max_tokens`, `temperature`, `top_p`, `stop`, each `sampling_defaults` key, `tools` / `tool_choice` with `tools`, `reasoning` / `include_reasoning` with `reasoning` or thinking levels, and `reasoning_effort` with thinking levels. |
+| `default_parameters` | The stanza's sampling defaults, after `generation_config` seeding. |
+| `meta.modelrouter.hf_repo` | The row's Hugging Face repo, for optional enrichment from a registry. Never a source of deployed limits. |
+
+The backend is asked for its context only when the config does not give it,
+once per backend start, when `/v1/models` or `/_router/status` is read; a load
+sends the backend no extra request. The value is tied to the launch command, so
+a reload that changes the command drops it. A remote row carries the metadata
+its peer advertises in telemetry (`model_meta`).
+
+**Sampling defaults.** `sampling_defaults` maps a request field to a number.
+Keys: `temperature`, `top_p`, `top_k`, `min_p`, `typical_p`,
+`presence_penalty`, `frequency_penalty`, `repetition_penalty`,
+`repeat_penalty`. On a `POST` to a generation route (`/v1/chat/completions`,
+`/chat/completions`, `/v1/completions`, `/completions`, `/completion`,
+`/v1/messages`, `/v1/responses`) with a JSON object body, each default is set
+only when the body has no such key. A key the client sent, even as `null`,
+is never changed. The rest of the body is passed on byte for byte: the new
+keys are added after the opening brace. Any other route, a body that is not a
+JSON object, or one over 32 MB goes through unchanged. With no defaults the
+router does not touch the body (off unless configured).
+
+`thinking_sampling_defaults` overrides `sampling_defaults` for a request that
+asks for one of the stanza's `thinking_levels`, as `reasoning_effort` or
+`reasoning.effort`; still only where the client was silent. Each level must
+be listed in `thinking_levels`.
+
+`generation_config` names a Hugging Face `generation_config.json`, read when
+the config loads (a missing or broken file fails the load). Its `temperature`,
+`top_p`, `top_k`, `min_p`, `typical_p` and `repetition_penalty` fill the
+`sampling_defaults` keys the stanza leaves out. A file with `do_sample: false`
+describes greedy decoding and fills nothing.
+
+Defaults apply on the node that serves the request, from that node's stanza,
+so a request spilled to a peer gets the peer's defaults.
 
 `api_type` and `capabilities` are published in `/v1/models` and
 `/_router/status` (each catalog row carries `api_type` and `capabilities`), and
