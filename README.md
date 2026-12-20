@@ -174,6 +174,16 @@ security:
 
 `MODEL_ROUTER_API_KEYS` (comma separated) adds keys from the environment.
 
+A client's key is for this router only. Its `Authorization`, `x-api-key` and
+`Proxy-Authorization` headers are removed from every request sent on to a peer,
+router or OpenAI-compatible upstream alike, including model loads, job polls and
+the telemetry poll. A peer that needs a key gets its own: set `api_key_env` on
+the peer to the name of an environment variable holding it, and the router
+sends it as `Authorization: Bearer`. Config check fails if that variable is
+unset, naming the variable and never the value. This node's own backends still
+receive the client's header (a `llama-server --api-key` needs it, and it does
+not leave the host).
+
 The client IP is the socket peer. `X-Forwarded-For` / `X-Real-IP` are believed
 only when the peer is in `trusted_proxies`; otherwise they are ignored.
 

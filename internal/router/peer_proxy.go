@@ -583,6 +583,7 @@ func (r *Router) peerLoad(ctx context.Context, p *config.Peer, modelID string) e
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-Model-Router-Peer", r.node)
+	setPeerCredentials(req, p)
 	resp, err := r.httpc.Do(req)
 	if err != nil {
 		return fmt.Errorf("peer %s load: %w", p.Name, err)

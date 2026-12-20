@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/netip"
 	"os"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -144,6 +145,15 @@ func (c *Config) parsePeers() error {
 		case "router", "openai":
 		default:
 			return fmt.Errorf("peer %q: kind %q is not router or openai", p.Name, p.Kind)
+		}
+		if p.APIKeyEnv != "" {
+			if !envNameRe.MatchString(p.APIKeyEnv) {
+				return fmt.Errorf("peer %q: api_key_env %q is not an environment variable name", p.Name, p.APIKeyEnv)
+			}
+			// Only the name is ever printed, never the value.
+			if strings.TrimSpace(os.Getenv(p.APIKeyEnv)) == "" {
+				return fmt.Errorf("peer %q: api_key_env names %s, which is unset or empty", p.Name, p.APIKeyEnv)
+			}
 		}
 	}
 	return nil
@@ -313,3 +323,6 @@ func validateTypedEnum(s *Stanza, requiredAPIType, field string, val *string, de
 	}
 	return nil
 }
+
+// envNameRe matches a portable environment variable name.
+var envNameRe = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
