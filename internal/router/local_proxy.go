@@ -307,6 +307,12 @@ func (r *Router) proxyLocalHeld(w http.ResponseWriter, req *http.Request, key st
 		if s.APIType == config.APITypeTranscription {
 			w = &transcriptionWriter{ResponseWriter: w}
 		}
+		// Recommended sampling values fill only what the client left out.
+		// This runs on the node that serves the model, so a spilled request
+		// gets the serving stanza's defaults.
+		if !r.applySamplingDefaults(w, req, s) {
+			return nil
+		}
 		// The rewrite rides on the context so activity and metrics keep the
 		// client's path; only proxyTo's Director sends the backend's.
 		if p := s.BackendPath(req.URL.Path); p != req.URL.Path {

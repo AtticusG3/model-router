@@ -328,6 +328,29 @@ type Stanza struct {
 	// after this many seconds (504). 0 = no limit: the router itself never
 	// times out a request in flight, however long the audio.
 	RequestTimeoutSeconds int `yaml:"request_timeout_seconds"`
+	// ContextLength is the usable context window of this deployment, published
+	// on /v1/models. 0 = read it from the backend once it runs, else from
+	// --ctx-size / -c in Command. See SPEC.md, Model metadata.
+	ContextLength int `yaml:"context_length"`
+	// MaxCompletionTokens is the most output tokens one request may ask for
+	// here. 0 = unknown, not published.
+	MaxCompletionTokens int `yaml:"max_completion_tokens"`
+	// ThinkingLevels lists the reasoning efforts the model accepts (one of
+	// ThinkingLevels each), published on /v1/models.
+	ThinkingLevels []string `yaml:"thinking_levels"`
+	// SupportedParameters replaces the request parameter list /v1/models
+	// derives from the api_type and capabilities.
+	SupportedParameters []string `yaml:"supported_parameters"`
+	// SamplingDefaults are recommended sampling values, keyed by request field
+	// (SamplingKeys). Each is applied to a generation request only when the
+	// request omits that field. Empty = off.
+	SamplingDefaults map[string]float64 `yaml:"sampling_defaults"`
+	// ThinkingSamplingDefaults override SamplingDefaults for a request that
+	// asks for one of ThinkingLevels; still set-if-absent.
+	ThinkingSamplingDefaults map[string]map[string]float64 `yaml:"thinking_sampling_defaults"`
+	// GenerationConfig is a Hugging Face generation_config.json read at config
+	// load; its sampling values fill SamplingDefaults keys the stanza leaves out.
+	GenerationConfig string `yaml:"generation_config"`
 	// CloneMode is the field shape a speech backend takes a library voice's
 	// reference in: ref_audio (data URI plus ref_text) or speaker_ref_b64
 	// (raw base64 plus lang). Empty means ref_audio.

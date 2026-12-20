@@ -189,6 +189,9 @@ func (s *Stanza) validateAndNormalize(idx int, reserved map[int]bool, nextPort *
 	if s.RequestTimeoutSeconds < 0 {
 		return fmt.Errorf("stanza %q: request_timeout_seconds must not be negative", s.ModelID)
 	}
+	if err := s.validateModelMeta(); err != nil {
+		return err
+	}
 	if err := validateTypedEnum(s, APITypeSpeech, "clone_mode", &s.CloneMode, CloneModeRefAudio, CloneModes); err != nil {
 		return err
 	}

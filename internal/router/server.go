@@ -92,6 +92,7 @@ func NewHandler(r *Router, logger *Logger) http.Handler {
 
 func handleStatus(r *Router) http.HandlerFunc {
 	return func(w http.ResponseWriter, req *http.Request) {
+		r.probeUnknownContexts()
 		inPlay := r.PeerList()
 		peers := make(map[string]*Telemetry, len(inPlay))
 		// Freshness is judged on this node's clock, not the peer's timestamp.
@@ -207,6 +208,7 @@ func decodeModelID(w http.ResponseWriter, req *http.Request) (string, bool) {
 
 func handleModels(r *Router) http.HandlerFunc {
 	return func(w http.ResponseWriter, req *http.Request) {
+		r.probeUnknownContexts()
 		created := time.Now().Unix()
 		statuses := r.LocalModelStatuses()
 		data := make([]map[string]any, 0, len(statuses))
@@ -229,6 +231,7 @@ func handleModels(r *Router) http.HandlerFunc {
 			if ms.PathDefault {
 				rec["path_default"] = true
 			}
+			addPublishedMeta(rec, r.publishedMeta(ms))
 			data = append(data, rec)
 		}
 		writeJSON(w, map[string]any{"object": "list", "data": data})
