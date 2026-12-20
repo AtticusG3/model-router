@@ -75,10 +75,21 @@
     }
     return '<'+name+(attrs.length?' '+attrs.join(' '):'')+(VOID_HTML.has(name)?' /':'')+'>';
   }
-  function pullFences(src,slots){
+  // An HTML page a reply can run in the preview (#256): a block tagged html or htm, or an
+  // untagged block whose first non-blank line opens with a doctype or <html>.
+  function isHtmlBlock(lang,code){
+    const l=String(lang||'').trim().toLowerCase().split(/\s+/)[0];
+    if(l==='html'||l==='htm')return true;
+    return !l&&/^\s*<(!doctype\s+html|html)[\s>]/i.test(String(code||'').replace(/^\s*\n/,''));
+  }
+  // Each fence becomes <pre><code>. A complete block (its closing fence has arrived, or the reply
+  // has finished) also gets Copy, and an HTML one gets Preview; a block still streaming gets neither.
+  function pullFences(src,slots,final){
     return src.replace(/```([^\n`]*)\n?([\s\S]*?)(```|$)/g,(_,lang,code,close)=>{
       const cls=String(lang||'').trim();
-      slots.push('<pre><code'+(cls?' class="language-'+esc(cls)+'"':'')+'>'+esc(code.replace(/\n$/,''))+'</code></pre>');
+      const pre='<pre><code'+(cls?' class="language-'+esc(cls)+'"':'')+'>'+esc(code.replace(/\n$/,''))+'</code></pre>';
+      const done=close==='```'||final;
+      slots.push(done?'<div class="code-block"><div class="code-tools">'+(cls?'<span class="code-lang">'+esc(cls)+'</span>':'')+(isHtmlBlock(cls,code)?'<button type="button" class="ghost" data-code-act="preview">Preview</button>':'')+'<button type="button" class="ghost" data-code-act="copy">Copy</button></div>'+pre+'</div>':pre);
       return slotToken('b',slots.length-1);
     });
   }
@@ -112,10 +123,10 @@
   function isTableSep(line){return /^\s*\|?(\s*:?-+:?\s*\|)+\s*:?-+:?\s*\|?\s*$/.test(line)}
   function isTableRow(line){return /^\s*\|/.test(line)}
   function splitCells(line){return line.replace(/^\s*\||\|\s*$/g,'').split('|').map(c=>c.trim())}
-  function renderMarkdown(raw,nested){
+  function renderMarkdown(raw,nested,final){
     const slots=[];
     let src=String(raw??'').replace(/\r\n?/g,'\n');
-    if(!nested)src=pullHtml(pullFences(src,slots),slots);
+    if(!nested)src=pullHtml(pullFences(src,slots,final),slots);
     const lines=src.split('\n');
     const out=[];
     let i=0;
@@ -187,7 +198,7 @@
     const chunks=[];
     if(reasoning)chunks.push({kind:'think',text:reasoning,pending:streaming&&!content});
     splitThink(content).forEach(p=>chunks.push(p));
-    const html=chunks.map(p=>p.kind==='think'?thinkBlock(p.text,p.pending):('<div class="chat-md">'+renderMarkdown(p.text)+'</div>')).join('');
+    const html=chunks.map(p=>p.kind==='think'?thinkBlock(p.text,p.pending):('<div class="chat-md">'+renderMarkdown(p.text,false,!streaming)+'</div>')).join('');
     if(!html){
       el.innerHTML=streaming?'':'Request completed with no text output.';
       if(!streaming)el.classList.add('muted');
@@ -197,6 +208,60 @@
     }
     if(streaming)el.scrollIntoView({block:'end',inline:'nearest'});
   }
+
+  // HTML preview (#256). The page runs in an iframe with sandbox="allow-scripts" and no
+  // same-origin flag, so it gets an opaque origin: it can't read this UI's DOM or storage or
+  // call /_router/* as the operator. A CSP meta tag goes in first so it can't reach the network
+  // either. Previewing sends nothing to the router. Never open these pages top-level: a blob: or
+  // data: URL in a new tab would run with this UI's origin.
+  const PREVIEW_CSP="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:";
+  function previewDoc(code){
+    const meta='<meta http-equiv="Content-Security-Policy" content="'+PREVIEW_CSP+'">';
+    // The meta goes after a doctype, never before it, so the page keeps standards mode.
+    const m=String(code).match(/^\s*<!doctype[^>]*>/i);
+    return m?m[0]+meta+String(code).slice(m[0].length):meta+String(code);
+  }
+  let previewCode='';
+  function previewRun(){
+    const box=$('preview-frame');
+    box.innerHTML='';
+    // A fresh iframe each time: Reload restarts the page from scratch, Close frees it.
+    const f=document.createElement('iframe');
+    f.setAttribute('sandbox','allow-scripts');
+    f.setAttribute('referrerpolicy','no-referrer');
+    f.setAttribute('allow','');
+    f.setAttribute('title','HTML preview');
+    f.addEventListener('load',()=>f.focus());
+    f.srcdoc=previewDoc(previewCode);
+    box.appendChild(f);
+  }
+  function previewOpen(code){
+    previewCode=code;
+    const d=$('preview-dialog');
+    if(!d.open)d.showModal();
+    // Arrow keys and space in the page must not scroll the Playground behind it.
+    document.documentElement.classList.add('preview-open');
+    previewRun();
+  }
+  function previewClosed(){previewCode='';$('preview-frame').innerHTML='';document.documentElement.classList.remove('preview-open')}
+  $('preview-reload').onclick=previewRun;
+  $('preview-full').onclick=()=>{const f=$('preview-frame').querySelector('iframe');if(f&&f.requestFullscreen)f.requestFullscreen().catch(()=>say('Fullscreen was refused by the browser.','warn'))};
+  $('preview-close').onclick=()=>$('preview-dialog').close();
+  $('preview-dialog').addEventListener('close',previewClosed);
+  // The clipboard API needs a secure context; over plain http fall back to a selected textarea.
+  async function copyText(text){
+    try{await navigator.clipboard.writeText(text);return true}catch(e){}
+    try{const t=document.createElement('textarea');t.value=text;t.setAttribute('readonly','');t.style.position='fixed';t.style.opacity='0';document.body.appendChild(t);t.select();const ok=document.execCommand('copy');t.remove();return ok}catch(e){return false}
+  }
+  // One delegated handler survives every streamed repaint and every history restore.
+  $('chat-output').addEventListener('click',async ev=>{
+    const b=ev.target.closest&&ev.target.closest('[data-code-act]');
+    if(!b)return;
+    const blk=b.closest('.code-block'),code=blk&&blk.querySelector('code');
+    if(!code)return;
+    if(b.dataset.codeAct==='preview')previewOpen(code.textContent);
+    else{const ok=await copyText(code.textContent);say(ok?'Code copied.':'Copy failed: select the code and copy it by hand.',ok?'info':'warn')}
+  });
 
   // Playground tabs only toggle visibility, so a stream or result survives a tab switch.
   const pgTabs=$('playground').querySelector('[role=tablist]');

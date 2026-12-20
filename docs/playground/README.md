@@ -2,7 +2,7 @@
 
 # Playground guides
 
-> **Type:** Reference · **Audience:** operators · **Last reviewed:** 2026-11-22 · **Owner:** @kevyn
+> **Type:** Reference · **Audience:** operators · **Last reviewed:** 2026-12-21 · **Owner:** @kevyn
 
 The operator Playground at `/ui/` has one tab per backend type. These pages cover the tabs that need more than a field list.
 
@@ -10,6 +10,7 @@ The operator Playground at `/ui/` has one tab per backend type. These pages cove
 |---|---|
 | [Edit and outpaint an image](image-editing.md) | Image tab Generate, Edit and Outpaint modes, capability gating, the outpaint request contract |
 | [Use the mic and camera](mic-and-camera.md) | Chat, Transcription, Speech and Video capture, capability gating, the browser-to-request formats |
+| [Preview HTML from a chat reply](html-preview.md) | Preview and Copy on chat code blocks, the sandbox and the no-network rule |
 
 ## See also
 

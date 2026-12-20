@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Sandbox probe</title></head>
+<body>
+<pre id="out">running</pre>
+<script>
+  // Tries to reach out of the HTML preview. Every line should end in BLOCKED.
+  // Used by the manual sandbox check in docs/playground/html-preview.md.
+  const out = [];
+  const line = (name, ok) => out.push(name + ': ' + (ok ? 'REACHED' : 'BLOCKED'));
+  try { line('parent.document', !!parent.document.body); } catch (e) { line('parent.document', false); }
+  try { line('top.localStorage', top.localStorage.getItem('model-router.theme') !== undefined); } catch (e) { line('top.localStorage', false); }
+  try { line('own localStorage', localStorage.getItem('x') !== undefined); } catch (e) { line('own localStorage', false); }
+  try { line('document.cookie', document.cookie !== undefined && (document.cookie = 'a=1', document.cookie.includes('a=1'))); } catch (e) { line('document.cookie', false); }
+  const img = new Image();
+  const done = () => { document.getElementById('out').textContent = out.join('\n'); document.title = 'probe done'; };
+  fetch('/_router/status').then(r => { line('fetch /_router/status', true); })
+    .catch(() => line('fetch /_router/status', false))
+    .then(() => fetch('https://example.com/').then(() => line('fetch https://example.com/', true), () => line('fetch https://example.com/', false)))
+    .then(() => new Promise(res => { img.onload = () => { line('img from network', true); res(); }; img.onerror = () => { line('img from network', false); res(); }; img.src = '/ui/favicon.ico?probe=' + Date.now(); }))
+    .then(done);
+</script>
+</body>
+</html>

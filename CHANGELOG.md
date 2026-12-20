@@ -11,6 +11,11 @@ Tags: `v0.1.0` (back-filled from the merges on `master` up to 2026-11-22, re-poi
 ### Added
 
 - Theme switcher in the operator UI (#254): Green (the retro look, unchanged), Light and Dark. Light and Dark are plain GOV.UK-style themes with no effects, 16px sans-serif text, underlined links and a high-visibility focus ring, at WCAG 2.2 AA contrast. With nothing saved the UI follows the computer's light or dark setting. The theme and the FX on/off choice are remembered in the browser (`model-router.theme`, `model-router.fx`); nothing else is stored.
+- Preview for HTML in Playground chat replies (#256). A finished code block gets Copy, and an `html` block (or an untagged page) also gets Preview, which runs it in a sandboxed frame with Reload, Fullscreen and Close. The page gets an opaque origin and no network access, and previewing sends nothing to the router. See [Preview HTML from a chat reply](docs/playground/html-preview.md).
+
+### Fixed
+
+- In the Light and Dark themes, Playground chat replies rendered in the monospace font. They're prose again (#256).
 
 ## [0.5.0] - 2026-12-20
 

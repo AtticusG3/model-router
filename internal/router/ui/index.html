@@ -130,6 +130,10 @@ A cat sat on the mat.</textarea></label><button class="primary" id="rerank-submi
         <div class="panel"><div class="table-wrap"><table class="table activity-table"><thead><tr><th>Time</th><th>Model</th><th>Origin</th><th>Path</th><th>Status</th><th>Prompt</th><th>Generated</th><th>Prompt tok/s</th><th>Gen tok/s</th><th>TTFT</th><th>Duration</th></tr></thead><tbody id="activity-rows"></tbody></table></div></div>
       </section>
     </section>
+    <dialog id="preview-dialog" class="capture-dialog preview-dialog" aria-labelledby="preview-title">
+      <div class="capture-bar"><div><h2 id="preview-title">HTML preview</h2><p class="subtle">Runs in a sandbox with no network access. Click the page to give it the keyboard; Esc closes this when the page doesn't have focus.</p></div><div class="capture-actions"><button class="ghost" type="button" id="preview-reload">Reload</button><button class="ghost" type="button" id="preview-full">Fullscreen</button><button class="ghost" type="button" id="preview-close" aria-label="Close preview">Close</button></div></div>
+      <div class="preview-frame" id="preview-frame"></div>
+    </dialog>
     <dialog id="activity-dialog" class="capture-dialog" aria-labelledby="capture-title">
       <div class="capture-bar"><div><h2 id="capture-title">Request capture</h2><p class="subtle" id="capture-meta"></p></div><div class="capture-actions"><button class="ghost" type="button" id="capture-toggle" disabled>Show raw</button><button class="ghost" type="button" id="capture-delete" hidden>Delete capture</button><button class="ghost" type="button" id="capture-close" aria-label="Close capture">Close</button></div></div>
       <div id="capture-parsed" class="capture-parsed" hidden></div>

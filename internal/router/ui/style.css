@@ -576,7 +576,7 @@ html:is([data-theme=light],[data-theme=dark]){
 }
 :is(html[data-theme=light],html[data-theme=dark]) body{background:var(--bg);font:var(--fs-body)/1.5 var(--font-prose);color:var(--text)}
 /* Monospace only for code-like things. */
-:is(html[data-theme=light],html[data-theme=dark]) :is(code,pre,kbd,.mono,.model-id,.gpu-index,.vbar,.vbar-free,.log-view,.output,.capture-body,.cap-stat dd,.cmd-line input,.peer-value,.chat-md pre code){font-family:var(--font-mono)}
+:is(html[data-theme=light],html[data-theme=dark]) :is(code,pre,kbd,.mono,.model-id,.gpu-index,.vbar,.vbar-free,.log-view,.output:not(.chat-output),.capture-body,.cap-stat dd,.cmd-line input,.peer-value,.chat-md pre code){font-family:var(--font-mono)}
 :is(html[data-theme=light],html[data-theme=dark]) .output:not(.chat-output){font-size:14px}
 :is(html[data-theme=light],html[data-theme=dark]) :is(.chat-output,.cap-text){font:var(--fs-prose)/1.5 var(--font-prose)}
 /* No decoration: no pixel field, glow, scanlines, shadows, uppercase or letter-spacing. */
@@ -696,3 +696,21 @@ html:is([data-theme=light],[data-theme=dark]){
 :is(html[data-theme=light],html[data-theme=dark]) :is(.media-capture,.drop-zone){border-style:solid;border-radius:0}
 @media(max-width:740px){:is(html[data-theme=light],html[data-theme=dark]){--fs-title:26px;--fs-hero:24px}}
 @media(min-width:1800px){:is(html[data-theme=light],html[data-theme=dark]){--fs-body:16px;--fs-meta:14px}}
+
+/* HTML preview from a chat reply (#256). Code tools sit above each finished block; the
+   preview dialog reuses the capture dialog's look in every theme. */
+/* A finished block is as wide as the reply, not the 75ch prose measure, with its tools on a bar
+   joined to the top of the code. */
+.chat-output .chat-md:has(.code-block){max-width:none}
+.chat-output .chat-md:has(.code-block)>:not(.code-block){max-width:75ch}
+.code-block{margin:12px 0}
+.code-tools{display:flex;justify-content:flex-end;gap:6px;padding:4px;border:1px solid var(--line);border-bottom:0;background:var(--panel)}
+/* Same face as every other control in the theme: the body font, not the reply prose font. */
+.code-tools button{min-height:32px;font-family:var(--font-mono)}
+:is(html[data-theme=light],html[data-theme=dark]) .code-tools button{font-family:var(--font-prose)}
+.code-block pre{margin-top:0;overflow-x:auto}
+.code-lang{margin-right:auto;align-self:center;padding-left:6px;color:var(--muted);font:var(--fs-meta)/1 var(--font-mono)}
+.preview-dialog{width:min(1280px,calc(100vw - 32px));max-height:calc(100vh - 24px);overscroll-behavior:contain}
+.preview-frame{padding:0 16px 16px}
+.preview-frame iframe{display:block;width:100%;min-width:min(800px,100%);height:clamp(600px,calc(100vh - 190px),900px);border:1px solid var(--line-strong);background:#fff}
+html.preview-open{overflow:hidden}

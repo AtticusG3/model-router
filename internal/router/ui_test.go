@@ -659,3 +659,41 @@ func TestEmbeddedUIThemeWiring(t *testing.T) {
 		t.Error("app.js uses indexedDB or cookies")
 	}
 }
+
+// HTML preview (#256): block detection, tools only on finished blocks while a
+// reply streams, and the sandboxed, no-network preview frame, under the real
+// app.js with the snake fixture.
+func TestEmbeddedUIHTMLPreview(t *testing.T) {
+	runUIScript(t, "html_preview_test.js", filepath.Join("testdata", "snake.html"))
+}
+
+// The preview frame is sandboxed to scripts only and never opened top-level.
+func TestEmbeddedUIHTMLPreviewSandbox(t *testing.T) {
+	for _, want := range []string{
+		"f.setAttribute('sandbox','allow-scripts');",
+		`const PREVIEW_CSP="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:";`,
+		"f.srcdoc=previewDoc(previewCode);",
+	} {
+		if !strings.Contains(uiJS, want) {
+			t.Errorf("app.js missing %q", want)
+		}
+	}
+	for _, bad := range []string{"allow-same-origin", "window.open(", "allow-top-navigation", "allow-popups"} {
+		if strings.Contains(uiJS, bad) {
+			t.Errorf("app.js contains %q; the preview must stay in an opaque-origin frame", bad)
+		}
+	}
+	for _, want := range []string{`<dialog id="preview-dialog"`, `id="preview-reload"`, `id="preview-full"`, `id="preview-close"`} {
+		if !strings.Contains(webUIHTML, want) {
+			t.Errorf("index.html missing %q", want)
+		}
+	}
+}
+
+// Chat replies are prose: the Light and Dark monospace rule must not catch the
+// chat output (it did in #254, and its specificity beat the prose rule).
+func TestEmbeddedUIChatProseNotMonospace(t *testing.T) {
+	if !strings.Contains(webUIHTML, ".log-view,.output:not(.chat-output),.capture-body,") {
+		t.Error("the Light and Dark monospace rule must exclude .chat-output")
+	}
+}
