@@ -128,3 +128,40 @@ func TestPeerAPIKeyEnv(t *testing.T) {
 		t.Fatal("invalid variable name accepted")
 	}
 }
+
+func TestPeerDiscoverModelsValidates(t *testing.T) {
+	base := "start_port: 5900\npeers:\n  - name: far\n    base_url: http://127.0.0.1:9\n"
+	cases := map[string]string{
+		"    kind: router\n    discover_models: true\n    include: [\"*\"]\n": "kind openai",
+		"    kind: openai\n    discover_models: true\n":                       "include",
+		"    kind: openai\n    include: [\"\"]\n":                             "bad pattern",
+	}
+	for extra, want := range cases {
+		_, err := Parse([]byte(base + extra))
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%q: err = %v, want %q", extra, err, want)
+		}
+	}
+	if _, err := Parse([]byte(base + "    kind: openai\n    discover_models: true\n    include: [\"vendor/*\"]\n    exclude: [\"*-preview\"]\n")); err != nil {
+		t.Fatalf("valid discovery config: %v", err)
+	}
+}
+
+func TestGlobMatch(t *testing.T) {
+	for _, c := range []struct {
+		g, id string
+		want  bool
+	}{
+		{"*", "vendor/model", true},
+		{"vendor/*", "vendor/a/b", true},
+		{"*-preview", "vendor/alpha-preview", true},
+		{"*-preview", "vendor/alpha", false},
+		{"vendor/a?pha", "vendor/alpha", true},
+		{"a.b", "axb", false},
+		{"other/*", "vendor/x", false},
+	} {
+		if got := GlobMatch(c.g, c.id); got != c.want {
+			t.Errorf("GlobMatch(%q, %q) = %v, want %v", c.g, c.id, got, c.want)
+		}
+	}
+}

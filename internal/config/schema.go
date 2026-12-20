@@ -385,6 +385,14 @@ type Peer struct {
 	// key, sent to it as Authorization: Bearer. The client's credentials are
 	// never forwarded to a peer. Empty = no key.
 	APIKeyEnv string `yaml:"api_key_env"`
+	// DiscoverModels (openai peers) adds models from the peer's own model
+	// list, fetched at start-up and every DiscoverSeconds. Only ids matching
+	// Include (required) and no Exclude pattern are added, so a hosted
+	// catalogue never floods /v1/models. Models is still served as well.
+	DiscoverModels bool `yaml:"discover_models"`
+	// Include and Exclude are path.Match globs over model ids.
+	Include []string `yaml:"include"`
+	Exclude []string `yaml:"exclude"`
 }
 
 // APIKey is the peer's own key, read from APIKeyEnv at call time; "" if none.
@@ -471,6 +479,9 @@ type Config struct {
 	// HeadroomMB is memory left unbooked on every GPU. Admission and every
 	// published free figure subtract it; vram_mb is unchanged. Default 0.
 	HeadroomMB int64 `yaml:"headroom_mb"`
+	// PeerDiscoverSeconds is how often openai peers with discover_models are
+	// listed again. Default 3600.
+	PeerDiscoverSeconds int `yaml:"peer_discover_seconds"`
 	// AdmitTimeoutSeconds caps how long a request waits for local GPU room
 	// (re-trying peers meanwhile) before it gets 503 with Retry-After.
 	// Default 60.

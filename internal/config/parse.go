@@ -146,6 +146,19 @@ func (c *Config) parsePeers() error {
 		default:
 			return fmt.Errorf("peer %q: kind %q is not router or openai", p.Name, p.Kind)
 		}
+		if p.DiscoverModels {
+			if p.Kind != "openai" {
+				return fmt.Errorf("peer %q: discover_models is for kind openai (router peers list their models in telemetry)", p.Name)
+			}
+			if len(p.Include) == 0 {
+				return fmt.Errorf("peer %q: discover_models needs include patterns (use [\"*\"] to take every model)", p.Name)
+			}
+		}
+		for _, g := range append(slices.Clone(p.Include), p.Exclude...) {
+			if strings.TrimSpace(g) == "" {
+				return fmt.Errorf("peer %q: bad pattern %q: empty", p.Name, g)
+			}
+		}
 		if p.APIKeyEnv != "" {
 			if !envNameRe.MatchString(p.APIKeyEnv) {
 				return fmt.Errorf("peer %q: api_key_env %q is not an environment variable name", p.Name, p.APIKeyEnv)

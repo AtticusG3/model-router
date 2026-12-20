@@ -14,6 +14,7 @@ Tags: `v0.1.0` (back-filled from the merges on `master` up to 2026-11-22, re-poi
 
 ### Added
 
+- Model lists for OpenAI-compatible peers (#246): `discover_models: true` fetches the peer's own list at start-up and every `peer_discover_seconds` (default 3600), sending the peer's `api_key_env` key. `include` globs (required) and `exclude` globs pick the ids; `*` crosses `/`. Discovered models route and show on `/v1/models` with the limits the upstream reports. A failed fetch keeps the last good list and is logged once.
 - Per-model recommended sampling values (#241): stanza `sampling_defaults` (`temperature`, `top_p`, `top_k`, `min_p`, `typical_p`, presence, frequency and repetition penalties), optional `thinking_sampling_defaults` per `reasoning_effort` level, and optional seeding from a Hugging Face `generation_config.json`. Applied only to the fields a generation request leaves out; a client value, even `null`, always wins. Off unless configured, and the body is otherwise passed on byte for byte.
 - `/v1/models` deployment metadata in OpenRouter field names (#241): `context_length` (stanza, else what the running backend reports via `/props` or `/v1/models`, else `--ctx-size`), `max_completion_tokens`, `top_provider`, `architecture` input and output modalities, `thinking_levels`, `supported_parameters`, `default_parameters` and `meta.modelrouter.hf_repo`. Omitted when unknown. Peers advertise it in telemetry (`model_meta`), so remote rows carry it too.
 
