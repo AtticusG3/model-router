@@ -8,6 +8,10 @@ Tags: `v0.1.0` (back-filled from the merges on `master` up to 2026-11-22, re-poi
 
 ## [Unreleased]
 
+### Security
+
+- Client credentials no longer reach peers (#243). `Authorization`, `x-api-key` and `Proxy-Authorization` are removed from every request to a peer (proxied requests, `/_router/load`, job polls, telemetry), so a key that opens this router never reaches another node or a hosted upstream such as OpenRouter. New per-peer `api_key_env` sends the peer's own key as `Authorization: Bearer`; config check fails when the named variable is unset. Local backends still receive the client's header.
+
 ### Added
 
 - Per-model recommended sampling values (#241): stanza `sampling_defaults` (`temperature`, `top_p`, `top_k`, `min_p`, `typical_p`, presence, frequency and repetition penalties), optional `thinking_sampling_defaults` per `reasoning_effort` level, and optional seeding from a Hugging Face `generation_config.json`. Applied only to the fields a generation request leaves out; a client value, even `null`, always wins. Off unless configured, and the body is otherwise passed on byte for byte.

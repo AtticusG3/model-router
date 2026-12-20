@@ -198,10 +198,12 @@ peers:
     base_url: http://10.99.0.36:8082
     models: [sdxl-turbo, qwen3-embedding-4b]  # optional: telemetry catalog adds to it
     body_field: model      # field rewritten to the peer-local id before proxy
+    api_key_env: ""        # optional: env var with this peer's own key (sent as Bearer)
   - name: openrouter
     kind: openai           # proxy only; no /_router, no telemetry
     base_url: https://openrouter.ai/api/v1
     models: [some-upstream-id]
+    api_key_env: OPENROUTER_API_KEY  # client credentials are never forwarded to a peer
 
 discovery:
   enabled: true            # false makes no scan connections

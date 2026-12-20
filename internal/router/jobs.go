@@ -184,6 +184,7 @@ func (r *Router) pollJob(j *job) (string, error) {
 	}
 	if j.tgt.Peer != "" {
 		req.Header.Set("X-Model-Router-Peer", r.node)
+		setPeerCredentials(req, r.peerByName(j.tgt.Peer))
 	}
 	resp, err := r.httpc.Do(req)
 	if err != nil {

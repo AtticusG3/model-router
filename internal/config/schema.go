@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"net/netip"
+	"os"
 	"strings"
 	"time"
 
@@ -380,6 +381,18 @@ type Peer struct {
 	// stanzas. The router rewrites this field to the peer-local model id
 	// before proxying. Default "model".
 	BodyField string `yaml:"body_field"`
+	// APIKeyEnv names the environment variable holding this peer's own API
+	// key, sent to it as Authorization: Bearer. The client's credentials are
+	// never forwarded to a peer. Empty = no key.
+	APIKeyEnv string `yaml:"api_key_env"`
+}
+
+// APIKey is the peer's own key, read from APIKeyEnv at call time; "" if none.
+func (p *Peer) APIKey() string {
+	if p == nil || p.APIKeyEnv == "" {
+		return ""
+	}
+	return strings.TrimSpace(os.Getenv(p.APIKeyEnv))
 }
 
 // Telemetry tunes the GPU poll and peer sync loops.

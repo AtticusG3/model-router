@@ -289,7 +289,13 @@ func (s *PeerSyncer) syncOnce() {
 			continue // openai peers have no control API
 		}
 		url := p.BaseURL + "/_router/telemetry"
-		resp, err := s.client.Get(url)
+		treq, err := http.NewRequest(http.MethodGet, url, nil)
+		if err != nil {
+			s.cache.SetErr(p.Name, err)
+			continue
+		}
+		setPeerCredentials(treq, p)
+		resp, err := s.client.Do(treq)
 		if err != nil {
 			s.cache.SetErr(p.Name, err)
 			s.note(p.Name, err.Error())
