@@ -289,9 +289,8 @@ func TestEmbeddedUIActivityStoredHint(t *testing.T) {
 			t.Errorf("UI lacks %q", want)
 		}
 	}
-	for _, gone := range []string{"localStorage", "indexedDB"} {
-		if strings.Contains(uiAppJS, gone) {
-			t.Errorf("app.js uses %s", gone)
-		}
+	// #254 allows two theme and FX keys; Activity itself stores nothing in the browser.
+	if strings.Contains(uiAppJS, "indexedDB") || strings.Count(uiAppJS, "localStorage.") != 2 {
+		t.Error("app.js browser storage grew beyond the theme and FX keys")
 	}
 }

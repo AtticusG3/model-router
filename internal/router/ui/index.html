@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#070b08">
+<script>
+/* Theme before first paint (#254): the saved choice, else the OS light or dark
+   setting. Green is only ever picked by hand. Reads model-router.theme only. */
+(function(){var d=document.documentElement,t=null;try{t=localStorage.getItem('model-router.theme')}catch(e){}
+if(t!=='green'&&t!=='light'&&t!=='dark')t=(window.matchMedia&&matchMedia('(prefers-color-scheme: light)').matches)?'light':'dark';
+d.setAttribute('data-theme',t);var m=document.querySelector('meta[name=theme-color]');if(m)m.setAttribute('content',{green:'#070b08',light:'#ffffff',dark:'#18191b'}[t])})();
+</script>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%234dff88'/%3E%3Cpath d='M16 6.5 24 11v10l-8 4.5L8 21V11Z' fill='none' stroke='%23031008' stroke-width='2.2' stroke-linejoin='round'/%3E%3Cpath d='m11.5 13.5 4.5 2.6 4.5-2.6M16 16.1V21' fill='none' stroke='%23031008' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <title>model-router · control room</title>
 <style>
@@ -26,7 +33,7 @@ __EMBED_CSS__
       <button data-view="activity" aria-label="Activity"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 19V5M4 19h16"/><path d="m8 14 3-4 3 2 5-7"/></svg><span class="key" aria-hidden="true">3</span><span>Activity</span></button>
       <button data-view="logs" aria-label="Logs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 5h14M5 9h14M5 13h9M5 17h6"/><path d="m17 15 3 3-3 3"/></svg><span class="key" aria-hidden="true">4</span><span>Logs</span></button>
     </nav>
-    <div class="sidebar-bottom"><div class="node-chip"><span class="status-dot" id="side-dot"></span><div><strong id="side-node">Connecting…</strong><span id="side-health">Polling router status</span></div></div><button type="button" class="ghost fx-toggle" id="fx-toggle" aria-pressed="false" title="Effects: pixel field, scanlines, glow and motion (key x)">FX off</button></div>
+    <div class="sidebar-bottom"><div class="node-chip"><span class="status-dot" id="side-dot"></span><div><strong id="side-node">Connecting…</strong><span id="side-health">Polling router status</span></div></div><fieldset class="theme-switch" id="theme-switch"><legend class="vh">Theme</legend><label><input type="radio" name="theme" value="green"><span>Green</span></label><label><input type="radio" name="theme" value="light"><span>Light</span></label><label><input type="radio" name="theme" value="dark"><span>Dark</span></label></fieldset><button type="button" class="ghost fx-toggle" id="fx-toggle" aria-pressed="false" title="Effects: pixel field, scanlines, glow and motion (key x)">FX off</button></div>
   </header>
 
   <div class="content">

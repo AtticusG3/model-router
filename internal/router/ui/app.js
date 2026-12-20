@@ -1038,11 +1038,13 @@
   // The svg children are built once and then only have attributes changed, so a poll morphs the line
   // (CSS transition on the path's d) instead of replacing it. A change in sample count snaps, because
   // paths with different segment counts cannot interpolate; browsers without CSS d just snap too.
+  // Chart colours come from the theme (--chart-* in style.css), so Light and Dark get readable lines.
+  const chartColour=(name,fallback)=>{try{const v=getComputedStyle(document.documentElement).getPropertyValue('--chart-'+name).trim();return v||fallback}catch(e){return fallback}};
   function spark(el, values, color){
     const w=320,h=96,pad=8;
     let s=el._s;
     if(!s){
-      el.innerHTML='<text class="spark-none" x="160" y="52" text-anchor="middle" fill="#7fb38a" font-size="11">No samples yet</text><path class="spark-line" fill="none" stroke-width="2" stroke-linejoin="round"/><circle class="spark-dot" r="3"/><text class="spark-last" x="'+(w-pad)+'" y="14" text-anchor="end" font-size="11"></text>';
+      el.innerHTML='<text class="spark-none" x="160" y="52" text-anchor="middle" fill="currentColor" font-size="11">No samples yet</text><path class="spark-line" fill="none" stroke-width="2" stroke-linejoin="round"/><circle class="spark-dot" r="3"/><text class="spark-last" x="'+(w-pad)+'" y="14" text-anchor="end" font-size="11"></text>';
       const c=el.children;
       s=el._s={none:c[0],line:c[1],dot:c[2],last:c[3],n:-1};
     }
@@ -1107,10 +1109,10 @@
     $('act-avg-dur').textContent=durs.length?fmtDur(durs.reduce((a,b)=>a+b,0)/durs.length):'—';
     $('act-errors').textContent=errs;
     const chrono=rows.slice().reverse();
-    spark($('chart-gen'), chrono.map(e=>Number(e.tokens&&e.tokens.tokens_per_second)||0).filter(v=>v>0), '#4dff88');
-    spark($('chart-prompt'), chrono.map(e=>Number(e.tokens&&e.tokens.prompt_per_second)||0).filter(v=>v>0), '#4ee6e6');
-    spark($('chart-dur'), chrono.map(e=>Number(e.duration_ms)||0), '#8fb6ff');
-    spark($('chart-ttft'), chrono.map(e=>Number(e.ttft_ms)||0).filter(v=>v>0), '#ffb000');
+    spark($('chart-gen'), chrono.map(e=>Number(e.tokens&&e.tokens.tokens_per_second)||0).filter(v=>v>0), chartColour('gen','#4dff88'));
+    spark($('chart-prompt'), chrono.map(e=>Number(e.tokens&&e.tokens.prompt_per_second)||0).filter(v=>v>0), chartColour('prompt','#4ee6e6'));
+    spark($('chart-dur'), chrono.map(e=>Number(e.duration_ms)||0), chartColour('dur','#8fb6ff'));
+    spark($('chart-ttft'), chrono.map(e=>Number(e.ttft_ms)||0).filter(v=>v>0), chartColour('ttft','#ffb000'));
     $('chart-gen-label').textContent=gens.length?'tok/s':'tok/s';
     const running=[...actLive.values()].filter(e=>actShow.has(pathGroup(e.path))).filter(actMatch).sort((a,b)=>Date.parse(b.started)-Date.parse(a.started));
     rows=running.concat(rows);
@@ -1167,9 +1169,9 @@
     const b=d.buckets||[],hours=[],now=Math.floor(Date.now()/3600000);
     for(let h=now-23;h<=now;h++)hours.push(h);
     const by=f=>hours.map(h=>b.filter(x=>Math.floor(Date.parse(x.hour)/3600000)===h).reduce((s,x)=>s+f(x),0));
-    spark($('hist-tok'),by(x=>x.prompt_tokens+x.completion_tokens),'#4dff88');
-    spark($('hist-req'),by(x=>x.requests),'#8fb6ff');
-    spark($('hist-err'),by(x=>x.errors),'#ff5d5d');
+    spark($('hist-tok'),by(x=>x.prompt_tokens+x.completion_tokens),chartColour('gen','#4dff88'));
+    spark($('hist-req'),by(x=>x.requests),chartColour('dur','#8fb6ff'));
+    spark($('hist-err'),by(x=>x.errors),chartColour('err','#ff5d5d'));
     const models=new Map();
     b.forEach(x=>{const m=models.get(x.model)||{model:x.model,requests:0,errors:0,prompt:0,gen:0,timed:0,q:0,p:0,d:0};
       m.requests+=x.requests;m.errors+=x.errors;m.prompt+=x.prompt_tokens;m.gen+=x.completion_tokens;
@@ -1714,16 +1716,41 @@
   // say() is the one place results and errors are reported; an error goes to the alert region.
   function say(text,tone){const a=$('msg-alert'),s=$('msg-status');if(tone==='err'){s.textContent='';a.textContent=text;return}a.textContent='';s.className='tone-'+(tone||'info');s.textContent=text}
   const mm=q=>!!(window.matchMedia&&window.matchMedia(q).matches);
-  // Effects default off when the OS asks for less motion or more contrast. Not stored: app.js keeps nothing client-side.
-  // The pixel field always draws its static grid; FX turns on its pointer glow and sparkle.
-  const field=(window.MRPixel&&$('mr-field'))?window.MRPixel.start($('mr-field'),{motion:false}):null;
-  function fxSet(on){const r=document.documentElement;if(r&&r.classList)r.classList.toggle('fx',on);const b=$('fx-toggle');b.setAttribute('aria-pressed',on?'true':'false');b.textContent='FX '+(on?'on':'off');if(field)field.setMotion(on&&(fxForced||!mm('(prefers-reduced-motion: reduce)')))}
-  // The OS setting picks the default only. Turning FX on by hand (button, x or the fx command) is an
-  // explicit choice and overrides reduced motion for this page load (html.fx-force); nothing is stored.
-  let fxForced=false;
-  let fxOn=!(mm('(prefers-reduced-motion: reduce)')||mm('(prefers-contrast: more)')||mm('(forced-colors: active)'));
-  function fxToggle(){fxOn=!fxOn;fxForced=fxOn;const r=document.documentElement;if(r&&r.classList)r.classList.toggle('fx-force',fxForced);fxSet(fxOn);say('Effects '+(fxOn?'on':'off')+'.','info')}
-  fxSet(fxOn);
+  // Browser storage holds two keys and nothing else (#254): model-router.theme and model-router.fx.
+  // Storage can throw (private mode, blocked); the UI then just doesn't remember.
+  const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+  const THEME_KEY='model-router.theme',FX_KEY='model-router.fx',THEMES=['green','light','dark'];
+  const THEME_BG={green:'#070b08',light:'#ffffff',dark:'#18191b'};
+  // Effects belong to Green only. Light and Dark hide the FX toggle and keep the pixel field idle.
+  let theme='dark';
+  // The pixel field draws only in Green; in Light and Dark it is never started, so it has no timers or listeners.
+  let field=null;
+  const fieldOn=()=>{if(!field&&window.MRPixel&&$('mr-field'))field=window.MRPixel.start($('mr-field'),{motion:false});return field};
+  const fieldOff=()=>{if(field){field.stop();field=null}};
+  function fxSet(on){const r=document.documentElement,g=theme==='green',live=on&&g;if(r&&r.classList){r.classList.toggle('fx',live);r.classList.toggle('fx-force',fxForced);if(!live)r.classList.remove('fx-force')}const b=$('fx-toggle');b.setAttribute('aria-pressed',on?'true':'false');b.textContent='FX '+(on?'on':'off');b.hidden=!g;if(g){const field=fieldOn();if(field)field.setMotion(live&&(fxForced||!mm('(prefers-reduced-motion: reduce)')))}else fieldOff()}
+  // With nothing saved, effects default off when the OS asks for less motion, more contrast or forced colours.
+  // A saved choice (button, x or the fx command) wins over the OS on reload, and FX saved on overrides
+  // reduced motion (html.fx-force), the same as switching it on by hand.
+  const fxSaved=store.get(FX_KEY);
+  let fxOn=fxSaved==='on'?true:fxSaved==='off'?false:!(mm('(prefers-reduced-motion: reduce)')||mm('(prefers-contrast: more)')||mm('(forced-colors: active)'));
+  let fxForced=fxSaved==='on';
+  function fxToggle(){if(theme!=='green'){say('Effects are part of the Green theme.','info');return}fxOn=!fxOn;fxForced=fxOn;store.set(FX_KEY,fxOn?'on':'off');fxSet(fxOn);say('Effects '+(fxOn?'on':'off')+'.','info')}
+  // themeSet applies a theme: data-theme on <html>, the theme-color meta, the radio group, the charts and
+  // FX. Choosing Light or Dark leaves the saved FX choice alone, so Green gets it back.
+  function themeSet(t,save){
+    if(!THEMES.includes(t))return;
+    theme=t;const r=document.documentElement;if(r&&r.setAttribute)r.setAttribute('data-theme',t);
+    const m=document.querySelector('meta[name=theme-color]');if(m&&m.setAttribute)m.setAttribute('content',THEME_BG[t]);
+    document.querySelectorAll('#theme-switch input[name=theme]').forEach(i=>{i.checked=i.value===t});
+    if(save)store.set(THEME_KEY,t);
+    fxSet(fxOn);if(field)field.redraw();
+    // Charts read their colours at draw time: on a change (not at start-up), redraw the ones on screen.
+    if(save){if(actRows.length)actRender();const v=document.getElementById('activity');if(v&&v.classList&&v.classList.contains('active'))actHistory()}
+  }
+  // The <head> script already set data-theme before first paint; read it back, or work it out the same way.
+  const themeStart=()=>{const s=store.get(THEME_KEY);if(THEMES.includes(s))return s;const a=document.documentElement&&document.documentElement.getAttribute&&document.documentElement.getAttribute('data-theme');if(THEMES.includes(a))return a;return mm('(prefers-color-scheme: light)')?'light':'dark'};
+  themeSet(themeStart(),false);
+  document.querySelectorAll('#theme-switch input[name=theme]').forEach(i=>i.addEventListener('change',()=>{if(i.checked){themeSet(i.value,true);say('Theme: '+i.value+'.','info')}}));
   $('fx-toggle').addEventListener('click',fxToggle);
   const goView=v=>{const b=document.querySelector('.nav [data-view='+v+']');if(b)b.click()};
   const goTab=t=>{goView('playground');const b=$('pg-tab-'+t);if(b)b.click()};

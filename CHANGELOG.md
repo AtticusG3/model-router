@@ -8,7 +8,9 @@ Tags: `v0.1.0` (back-filled from the merges on `master` up to 2026-11-22, re-poi
 
 ## [Unreleased]
 
-Nothing yet.
+### Added
+
+- Theme switcher in the operator UI (#254): Green (the retro look, unchanged), Light and Dark. Light and Dark are plain GOV.UK-style themes with no effects, 16px sans-serif text, underlined links and a high-visibility focus ring, at WCAG 2.2 AA contrast. With nothing saved the UI follows the computer's light or dark setting. The theme and the FX on/off choice are remembered in the browser (`model-router.theme`, `model-router.fx`); nothing else is stored.
 
 ## [0.5.0] - 2026-12-20
 

@@ -519,3 +519,180 @@ html.fx .shell{animation:mr-power .5s ease-out 1}
 .actions button,.actions a{display:inline-flex;align-items:center;min-height:28px;padding:3px 10px}
 .table td{vertical-align:middle}
 .actions a{color:var(--text-hi);border-color:var(--p-rule-strong)}
+
+/* ===== themes (#254): the switcher, then Light and Dark =====
+   Green is everything above, unchanged. Light and Dark are plain themes after
+   the GOV.UK Design System: one sans-serif face, 16px body, sentence case,
+   underlined links, flat controls, a yellow and black focus ring, 1px borders
+   and no decoration. Contrast pairs are listed in the PR for #254. */
+:root{--chart-gen:#4dff88;--chart-prompt:#4ee6e6;--chart-dur:#8fb6ff;--chart-ttft:#ffb000;--chart-err:#ff5d5d;--chart-none:#7fb38a}
+.spark{color:var(--chart-none)}
+.vh{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.fx-toggle[hidden]{display:none}
+/* The switcher: a radio group styled as segments. The inputs stay in the tab
+   order and take the arrow keys; the label text is what shows. */
+.theme-switch{display:inline-flex;align-items:stretch;margin:0;padding:0;border:1px solid var(--line-strong);min-inline-size:0}
+.theme-switch label{position:relative;display:flex;cursor:pointer}
+.theme-switch input{position:absolute;inset:0;width:100%;height:100%;min-height:0;margin:0;opacity:0;cursor:pointer}
+.theme-switch span{display:flex;align-items:center;min-height:28px;padding:2px 8px;color:var(--text);font-size:var(--fs-meta)}
+.theme-switch label+label span{border-left:1px solid var(--line-strong)}
+.theme-switch input:checked+span{background:var(--green);color:var(--accent-ink);font-weight:700}
+.theme-switch input:focus-visible+span{outline:2px solid var(--focus);outline-offset:2px;position:relative;z-index:1}
+.theme-switch input:hover:not(:checked)+span{background:var(--panel-hover);color:var(--text-hi)}
+
+html[data-theme=light]{
+  color-scheme:light;
+  --p-screen:#ffffff;--p-panel:#ffffff;--p-raised:#f3f2f1;--p-hair:#d9dbdc;
+  --p-hi:#0b0c0c;--p-text:#0b0c0c;--p-muted:#505a5f;--p-off:#626a6e;
+  --p-phosphor:#00703c;--p-phosphor-hover:#005a30;--p-blue:#0b0c0c;--p-turquoise:#1d70b8;
+  --p-amber:#8f4a00;--p-red:#b52a1a;--p-ink:#ffffff;--p-rule:#b1b4b6;--p-rule-strong:#505a5f;
+  --label:#0b0c0c;--input-edge:#0b0c0c;--action:#1d70b8;--action-hover:#003078;--on-action:#ffffff;
+  --focus-fill:#ffdd00;--focus-ink:#0b0c0c;--backdrop:rgba(11,12,12,.6);
+  --chart-gen:#00703c;--chart-prompt:#1d70b8;--chart-dur:#4c2c92;--chart-ttft:#8f4a00;--chart-err:#b52a1a;--chart-none:#505a5f;
+  --field-ink-alpha:0
+}
+html[data-theme=dark]{
+  color-scheme:dark;
+  --p-screen:#18191b;--p-panel:#222427;--p-raised:#2c2f33;--p-hair:#373a3f;
+  --p-hi:#ececec;--p-text:#ececec;--p-muted:#b3b8bd;--p-off:#9aa0a6;
+  --p-phosphor:#6fd39a;--p-phosphor-hover:#8fe0b1;--p-blue:#ececec;--p-turquoise:#8cb4ff;
+  --p-amber:#f2c14e;--p-red:#ff8a80;--p-ink:#0b0c0c;--p-rule:#4a4f55;--p-rule-strong:#8b9198;
+  --label:#ececec;--input-edge:#8b9198;--action:#8cb4ff;--action-hover:#b3cdff;--on-action:#0b0c0c;
+  --focus-fill:#ffdd00;--focus-ink:#0b0c0c;--backdrop:rgba(0,0,0,.7);
+  --chart-gen:#6fd39a;--chart-prompt:#8cb4ff;--chart-dur:#c3a6ff;--chart-ttft:#f2c14e;--chart-err:#ff8a80;--chart-none:#b3b8bd;
+  --field-ink-alpha:0
+}
+html:is([data-theme=light],[data-theme=dark]){
+  /* Semantic tokens follow the primitives; type steps up to GOV.UK sizes. */
+  --bg:var(--p-screen);--bg-raised:var(--p-raised);--panel:var(--p-panel);--panel-hover:var(--p-raised);
+  --line:var(--p-rule);--line-strong:var(--p-rule-strong);--hairline:var(--p-hair);
+  --text:var(--p-text);--text-hi:var(--p-hi);--muted:var(--p-muted);--faint:var(--p-muted);--off:var(--p-off);
+  --accent:var(--action);--accent-soft:transparent;--accent-ink:var(--on-action);--focus:var(--focus-fill);--link:var(--action);
+  --cyan:var(--action);--cyan-soft:transparent;--green:var(--p-phosphor);--green-soft:transparent;--amber:var(--p-amber);--amber-soft:transparent;
+  --red:var(--p-red);--red-soft:transparent;--blue:var(--label);--panel-top:var(--p-panel);--panel-edge:var(--p-rule);
+  --shadow-px:none;--shadow-px-lg:none;--title-shadow:none;--head-shadow:none;--glow:none;--elev-1:none;--elev-2:none;--elev-3:none;
+  --fs-meta:14px;--fs-body:16px;--fs-prose:16px;--fs-title:32px;--fs-hero:28px;
+  background:var(--bg)
+}
+:is(html[data-theme=light],html[data-theme=dark]) body{background:var(--bg);font:var(--fs-body)/1.5 var(--font-prose);color:var(--text)}
+/* Monospace only for code-like things. */
+:is(html[data-theme=light],html[data-theme=dark]) :is(code,pre,kbd,.mono,.model-id,.gpu-index,.vbar,.vbar-free,.log-view,.output,.capture-body,.cap-stat dd,.cmd-line input,.peer-value,.chat-md pre code){font-family:var(--font-mono)}
+:is(html[data-theme=light],html[data-theme=dark]) .output:not(.chat-output){font-size:14px}
+:is(html[data-theme=light],html[data-theme=dark]) :is(.chat-output,.cap-text){font:var(--fs-prose)/1.5 var(--font-prose)}
+/* No decoration: no pixel field, glow, scanlines, shadows, uppercase or letter-spacing. */
+/* Pseudo-elements can't sit inside :is(), so each one is listed in full. */
+:is(html[data-theme=light],html[data-theme=dark]) :is(.mr-field,.eyebrow){display:none}
+:is(html[data-theme=light],html[data-theme=dark]) .topbar:after,:is(html[data-theme=light],html[data-theme=dark]) .stat-card:before,:is(html[data-theme=light],html[data-theme=dark]) .stat-card:after,:is(html[data-theme=light],html[data-theme=dark]) .section-heading h2:before,:is(html[data-theme=light],html[data-theme=dark]) .panel-header h2:before,:is(html[data-theme=light],html[data-theme=dark]) body:before,:is(html[data-theme=light],html[data-theme=dark]) body:after,:is(html[data-theme=light],html[data-theme=dark]) .page-title:after,:is(html[data-theme=light],html[data-theme=dark]) .cmd-line label:after{content:none;display:none}
+:is(html[data-theme=light],html[data-theme=dark]) *,:is(html[data-theme=light],html[data-theme=dark]) *:before,:is(html[data-theme=light],html[data-theme=dark]) *:after{text-shadow:none!important}
+:is(html[data-theme=light],html[data-theme=dark]) :is(.brand-name,.page-title,.stat-top,.table th,.section-heading h2,.panel-header h2,.nav button,.chart-head h2,.capture-grid h3,.chat-md th){text-transform:none;letter-spacing:0}
+:is(html[data-theme=light],html[data-theme=dark]) :is(.view.active,.activity-table tbody tr.row-in,.shell,.status-dot,.stat-card,.vbar){animation:none}
+:is(html[data-theme=light],html[data-theme=dark]) :is(.stat-card,.panel,.gpu-card,.peer-card,.chart-card){background:var(--panel);border:1px solid var(--line);border-radius:0;box-shadow:none;transform:none}
+:is(html[data-theme=light],html[data-theme=dark]) :is(.stat-card,.chart-card):hover{transform:none;box-shadow:none;border-color:var(--line)}
+:is(html[data-theme=light],html[data-theme=dark]) .sidebar{background:var(--panel);border-bottom:1px solid var(--line);box-shadow:none}
+:is(html[data-theme=light],html[data-theme=dark]) .console{background:var(--panel);border-top:1px solid var(--line)}
+:is(html[data-theme=light],html[data-theme=dark]) .brand-mark{background:var(--text-hi);border-color:var(--text-hi);color:var(--bg);box-shadow:none}
+:is(html[data-theme=light],html[data-theme=dark]) .brand-name{font-family:var(--font-prose);font-size:19px;font-weight:700;color:var(--text-hi)}
+:is(html[data-theme=light],html[data-theme=dark]) .brand-sub{font-size:var(--fs-meta);color:var(--muted)}
+/* Headings: bold, sentence case, normal scale. */
+:is(html[data-theme=light],html[data-theme=dark]) .page-title{font-size:var(--fs-title);font-weight:700;line-height:1.2;color:var(--text-hi)}
+:is(html[data-theme=light],html[data-theme=dark]) :is(.page-subtitle,.section-heading p,.panel-header p){font-size:var(--fs-meta);color:var(--muted)}
+:is(html[data-theme=light],html[data-theme=dark]) :is(.section-heading h2,.panel-header h2){font-size:24px;font-weight:700;line-height:1.25;color:var(--text-hi)}
+:is(html[data-theme=light],html[data-theme=dark]) .stat-top{font-size:var(--fs-meta);font-weight:700;color:var(--label)}
+:is(html[data-theme=light],html[data-theme=dark]) .stat-value{font-size:var(--fs-hero);font-weight:700;color:var(--text-hi);line-height:1.15}
+:is(html[data-theme=light],html[data-theme=dark]) :is(.chart-head h2,.capture-grid h3,.cap-stat dt,.cap-block h3,.capture-headers summary,.cap-role,.media-label,.media-clone summary){color:var(--label);font-weight:700}
+:is(html[data-theme=light],html[data-theme=dark]) .form label{color:var(--label);font-size:var(--fs-body);font-weight:700}
+:is(html[data-theme=light],html[data-theme=dark]) :is(.model-meta,.model-meta a,.key-legend,.history-meta,.meter-pct,.subtle){color:var(--muted)}
+:is(html[data-theme=light],html[data-theme=dark]) .key-legend b{color:var(--text-hi)}
+/* Links: underlined in every state. */
+:is(html[data-theme=light],html[data-theme=dark]) a{color:var(--link);text-decoration:underline;text-decoration-thickness:max(1px,.0625rem);text-underline-offset:.15em}
+:is(html[data-theme=light],html[data-theme=dark]) .model-meta a{color:var(--link)}
+:is(html[data-theme=light],html[data-theme=dark]) a:hover{color:var(--action-hover);text-decoration-thickness:max(3px,.1875rem)}
+/* Controls: flat. One primary style, one secondary. */
+:is(html[data-theme=light],html[data-theme=dark]) :is(button,select,input,textarea){border-radius:0;box-shadow:none;transform:none}
+:is(html[data-theme=light],html[data-theme=dark]) :is(select,input,textarea){color:var(--text-hi);background:var(--panel);border:2px solid var(--input-edge)}
+:is(html[data-theme=light],html[data-theme=dark]) :is(select,input,textarea):disabled{color:var(--off);border-color:var(--line)}
+:is(html[data-theme=light],html[data-theme=dark]) .cmd-line input{border:0;border-bottom:2px solid var(--input-edge);background:transparent}
+:is(html[data-theme=light],html[data-theme=dark]) .cmd-line label{color:var(--text-hi);font-weight:700}
+:is(html[data-theme=light],html[data-theme=dark]) :is(button,.actions a){background:var(--bg-raised);border:1px solid var(--line-strong);color:var(--text-hi);box-shadow:none;transform:none}
+:is(html[data-theme=light],html[data-theme=dark]) :is(button,.actions a):hover{background:var(--hairline);border-color:var(--text-hi)}
+:is(html[data-theme=light],html[data-theme=dark]) :is(button,.actions a):active{transform:none;box-shadow:none}
+:is(html[data-theme=light],html[data-theme=dark]) button.primary{background:var(--action);border-color:var(--action);color:var(--on-action);font-weight:700}
+:is(html[data-theme=light],html[data-theme=dark]) button.primary:hover{background:var(--action-hover);border-color:var(--action-hover);transform:none;box-shadow:none}
+:is(html[data-theme=light],html[data-theme=dark]) button.ghost{background:transparent}
+:is(html[data-theme=light],html[data-theme=dark]) button.danger{color:var(--red);border-color:var(--red)}
+:is(html[data-theme=light],html[data-theme=dark]) button:disabled{background:transparent;color:var(--off);border-color:var(--line)}
+:is(html[data-theme=light],html[data-theme=dark]) .actions a[aria-disabled]{color:var(--off);border-color:var(--line);text-decoration:none}
+/* Health is a status, not a control: no button border. */
+:is(html[data-theme=light],html[data-theme=dark]) .connection{border:0;box-shadow:none;font-weight:700;color:var(--text-hi);padding-left:0}
+:is(html[data-theme=light],html[data-theme=dark]) .state.local{color:var(--text)}
+:is(html[data-theme=light],html[data-theme=dark]) input[type=file]::file-selector-button{border-radius:0;background:var(--bg-raised);border:1px solid var(--line-strong);color:var(--text-hi)}
+:is(html[data-theme=light],html[data-theme=dark]) :is(input[type=range],input[type=checkbox],input[type=radio]){accent-color:var(--action)}
+/* Focus: a yellow fill with a dark ring, on every interactive element, in both themes. */
+:is(html[data-theme=light],html[data-theme=dark]) :is(button,select,input,textarea,summary,[tabindex]):focus-visible{outline:3px solid var(--focus-fill);outline-offset:0;box-shadow:0 0 0 6px var(--focus-ink)}
+:is(html[data-theme=light],html[data-theme=dark]) a:focus-visible{background:var(--focus-fill);color:var(--focus-ink);text-decoration:none;box-shadow:0 -2px var(--focus-fill),0 4px var(--focus-ink);outline:none}
+:is(html[data-theme=light],html[data-theme=dark]) .activity-table tbody tr:focus-visible{outline:3px solid var(--focus-fill);box-shadow:inset 0 0 0 3px var(--focus-ink)}
+/* Navigation and tabs: the current item is bold with a thick underline, not colour alone. */
+:is(html[data-theme=light],html[data-theme=dark]) .nav button{background:transparent;border:0;border-bottom:4px solid transparent;color:var(--text);font-weight:400;box-shadow:none;padding:6px 10px 2px}
+:is(html[data-theme=light],html[data-theme=dark]) .nav button:not(.active):hover{border-color:transparent;border-bottom-color:var(--line-strong);background:transparent;color:var(--text-hi)}
+:is(html[data-theme=light],html[data-theme=dark]) .nav button.active{background:transparent;border-bottom-color:var(--action);color:var(--text-hi);font-weight:700;box-shadow:none}
+:is(html[data-theme=light],html[data-theme=dark]) :is(.nav .key,.nav button.active .key){color:var(--muted)}
+:is(html[data-theme=light],html[data-theme=dark]) :is(.tabs,#log-tabs){border-bottom:1px solid var(--line)}
+:is(html[data-theme=light],html[data-theme=dark]) :is(.tabs .chip,#log-tabs .chip){background:transparent;border:0;border-bottom:4px solid transparent;color:var(--text);font-size:var(--fs-body);box-shadow:none;padding:6px 12px 2px}
+:is(html[data-theme=light],html[data-theme=dark]) :is(.tabs .chip,#log-tabs .chip):hover{background:transparent;border:0;border-bottom:4px solid var(--line-strong);color:var(--text-hi)}
+:is(html[data-theme=light],html[data-theme=dark]) :is(.tabs .chip.active,#log-tabs .chip.active){background:transparent;border-bottom-color:var(--action);color:var(--text-hi);font-weight:700}
+:is(html[data-theme=light],html[data-theme=dark]) .chip{background:var(--panel);border:1px solid var(--line-strong);border-radius:0;color:var(--text)}
+/* Activity filters: a tick and a fill when on. */
+:is(html[data-theme=light],html[data-theme=dark]) #act-filter .chip{border:1px solid var(--line-strong);background:var(--panel);color:var(--text);font-size:var(--fs-meta)}
+:is(html[data-theme=light],html[data-theme=dark]) #act-filter .chip:before{content:none}
+:is(html[data-theme=light],html[data-theme=dark]) #act-filter .chip.active{background:var(--action);border-color:var(--action);color:var(--on-action);font-weight:700}
+:is(html[data-theme=light],html[data-theme=dark]) #act-filter .chip.active:before{content:"✓ ";content:"✓ " / "";color:inherit}
+:is(html[data-theme=light],html[data-theme=dark]) #act-filter .chip:hover{border-color:var(--text-hi);background:var(--bg-raised);color:var(--text-hi)}
+:is(html[data-theme=light],html[data-theme=dark]) #act-filter .chip.active:hover{background:var(--action-hover);border-color:var(--action-hover);color:var(--on-action)}
+/* Tables: a plain header band and dividers, no zebra or glow. */
+:is(html[data-theme=light],html[data-theme=dark]) .table th{background:var(--bg-raised);color:var(--label);border-bottom:2px solid var(--line-strong);font-size:var(--fs-meta);font-weight:700}
+:is(html[data-theme=light],html[data-theme=dark]) .table td{color:var(--text);border-bottom:1px solid var(--hairline)}
+:is(html[data-theme=light],html[data-theme=dark]) .table tbody tr:nth-child(even){background:transparent}
+:is(html[data-theme=light],html[data-theme=dark]) .table tbody tr:hover{background:var(--bg-raised);box-shadow:none}
+:is(html[data-theme=light],html[data-theme=dark]) .model-glyph{border-color:var(--line-strong);color:var(--text-hi)}
+:is(html[data-theme=light],html[data-theme=dark]) :is(.state.remote,.state.available){color:var(--link)}
+:is(html[data-theme=light],html[data-theme=dark]) .vbar{color:var(--action);background:none;-webkit-text-fill-color:currentColor;animation:none}
+:is(html[data-theme=light],html[data-theme=dark]) .vbar-free{color:var(--line-strong)}
+:is(html[data-theme=light],html[data-theme=dark]) .spinner{border-color:var(--line);border-top-color:var(--action)}
+/* Text surfaces: logs, raw bodies and Playground output. */
+:is(html[data-theme=light],html[data-theme=dark]) :is(.output,.log-view,.capture-body,.chat-md pre){background:var(--bg-raised);color:var(--text);border-color:var(--line)}
+:is(html[data-theme=light],html[data-theme=dark]) .chat-md pre code{color:var(--text-hi)}
+:is(html[data-theme=light],html[data-theme=dark]) .chat-md :not(pre)>code{background:var(--bg-raised);color:var(--text-hi)}
+:is(html[data-theme=light],html[data-theme=dark]) .chat-md th{color:var(--label)}
+:is(html[data-theme=light],html[data-theme=dark]) .notice{border-color:var(--line);border-left:4px solid var(--amber);color:var(--text);background:var(--panel)}
+:is(html[data-theme=light],html[data-theme=dark]) .log-line:hover{background:var(--hairline)}
+:is(html[data-theme=light],html[data-theme=dark]) .log-ts{color:var(--muted)}
+:is(html[data-theme=light],html[data-theme=dark]) :is(.lvl-error,.lvl-warn){background:transparent}
+:is(html[data-theme=light],html[data-theme=dark]) .lvl-error .log-msg{color:var(--red)}
+:is(html[data-theme=light],html[data-theme=dark]) .lvl-warn .log-msg{color:var(--amber)}
+:is(html[data-theme=light],html[data-theme=dark]) :is(.lvl-mesh,.lvl-upstream) .log-msg{color:var(--text)}
+:is(html[data-theme=light],html[data-theme=dark]) .lvl-debug .log-msg{color:var(--muted)}
+:is(html[data-theme=light],html[data-theme=dark]) .log-line mark{background:var(--focus-fill);color:var(--focus-ink)}
+:is(html[data-theme=light],html[data-theme=dark]) .phase-q{background:var(--chart-ttft)}
+:is(html[data-theme=light],html[data-theme=dark]) .phase-p{background:var(--chart-prompt)}
+:is(html[data-theme=light],html[data-theme=dark]) .phase-d{background:var(--chart-gen)}
+:is(html[data-theme=light],html[data-theme=dark]) .phase-track{background:var(--hairline)}
+:is(html[data-theme=light],html[data-theme=dark]) .thumb{background:var(--bg-raised);border-color:var(--line)}
+:is(html[data-theme=light],html[data-theme=dark]) .capture-dialog{border:1px solid var(--line-strong);box-shadow:none;background:var(--panel);color:var(--text)}
+:is(html[data-theme=light],html[data-theme=dark]) .capture-dialog::backdrop{background:var(--backdrop)}
+:is(html[data-theme=light],html[data-theme=dark]) .capture-bar{background:var(--panel)}
+:is(html[data-theme=light],html[data-theme=dark]) .capture-bar h2{color:var(--text-hi)}
+:is(html[data-theme=light],html[data-theme=dark]) .outpaint-canvas img{border-color:var(--action);box-shadow:none}
+:is(html[data-theme=light],html[data-theme=dark]) :is(.outpaint-marker,.drop-zone:hover,.drop-zone.drag){border-color:var(--action)}
+:is(html[data-theme=light],html[data-theme=dark]) #dashboard.stale :is(.stat-value,.table td,.table td *,.vbar,.vbar-free){color:var(--off)}
+/* The switcher in these themes: the current option filled with the action colour, in bold. */
+:is(html[data-theme=light],html[data-theme=dark]) .theme-switch span{color:var(--text-hi);padding:3px 10px}
+:is(html[data-theme=light],html[data-theme=dark]) .theme-switch input:checked+span{background:var(--action);color:var(--on-action);font-weight:700}
+:is(html[data-theme=light],html[data-theme=dark]) .theme-switch input:hover:not(:checked)+span{background:var(--bg-raised);color:var(--text-hi)}
+:is(html[data-theme=light],html[data-theme=dark]) .theme-switch input:focus-visible+span{outline:3px solid var(--focus-fill);outline-offset:0;box-shadow:0 0 0 6px var(--focus-ink)}
+:is(html[data-theme=light],html[data-theme=dark]) :is(.history-meta,.cap-stat dt,.cap-role,.media-label,.media-note,.media-attach li,.drop-zone,.image-result figcaption,.pause-toggle,.phase-bars,.key-legend,.meter-pct,.find,.model-meta,.page-subtitle,.section-heading p,.panel-header p,.capture-headers summary,.cap-block h3){font-size:var(--fs-meta)}
+/* The no-samples note and the latest value on each chart: theme text colours, readable size. */
+:is(html[data-theme=light],html[data-theme=dark]) .spark text{font-size:13px;font-family:var(--font-prose)}
+:is(html[data-theme=light],html[data-theme=dark]) .spark-none{fill:var(--muted)}
+:is(html[data-theme=light],html[data-theme=dark]) :is(.media-capture,.drop-zone){border-style:solid;border-radius:0}
+@media(max-width:740px){:is(html[data-theme=light],html[data-theme=dark]){--fs-title:26px;--fs-hero:24px}}
+@media(min-width:1800px){:is(html[data-theme=light],html[data-theme=dark]){--fs-body:16px;--fs-meta:14px}}
