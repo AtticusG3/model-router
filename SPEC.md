@@ -161,6 +161,8 @@ stanzas:
     thinking_sampling_defaults:   # optional: per thinking level, over sampling_defaults
       high: {temperature: 1.0}
     generation_config: ""  # optional: HF generation_config.json; fills sampling_defaults keys left out
+    variants:              # optional: smaller launches, largest first; see Variants
+      - {name: q4-64k, command: "... -m q4.gguf --ctx-size 65536 --port {port}", vram_mb: 18000}
     port: 5901             # 0 = next free port from start_port
     proxy: ""              # default http://127.0.0.1:{port}; forbidden when max_instances > 1
 
@@ -1176,6 +1178,32 @@ line lists each peer's skip reason (`cooling`, `telemetry stale`,
 | `GET /ui/` | Embedded operator UI. |
 | `GET /health` | `OK`. |
 | `GET /metrics` | Prometheus: up, running models, running async jobs per model, GPU free and reclaimable, peer freshness, requests, latency, tokens by kind (`prompt` includes cache hits, `cached`, `completion`), and prefill/decode phase tokens and seconds (`model_router_phase_tokens_total` / `model_router_phase_seconds_total{phase="prefill"|"decode"}`; tokens ÷ seconds is pp or tg speed). |
+
+### Variants
+
+A stanza may list `variants`: smaller launches of the same model, such as a
+lower quant or a shorter context, largest first. Each has a `command` and a
+`vram_mb` smaller than the launch before it, and may set `name`, `env` and
+`context_length`; anything else (id, port, device, routing, TTL) is the
+stanza's.
+
+When the model is stopped and a request needs it, the router picks a launch:
+
+1. The full stanza, if it fits now or once stale models are evicted.
+2. Otherwise the largest variant that fits now without evicting anything.
+3. Otherwise the full stanza, through the usual eviction and admit wait.
+
+So a smaller variant beats unloading an idle model, a stale model is still the
+first thing given up, and a busy model is never touched. A request is not
+spilled to a peer while a variant fits here.
+
+A running variant is not swapped up when room frees; it runs until it idles
+out or is unloaded, and the next start picks again. `/_router/status` shows
+`variant` and its `vram_mb`; `/v1/models` `context_length` is the running
+variant's (its `context_length`, else `--ctx-size` in its command), and the
+full stanza's while stopped. A config reload keeps a running variant when the
+variant of that name still has the same launch. `variants` cannot be combined
+with `max_instances` above 1.
 
 ### Model metadata
 

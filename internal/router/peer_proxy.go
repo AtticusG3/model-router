@@ -307,7 +307,7 @@ func (r *Router) peerSlotInfo(name, modelID string) (loaded, free, known bool) {
 
 func (r *Router) modelVram(id string) int64 {
 	if s := r.stanzaOf(id); s != nil {
-		return s.VramMB
+		return r.launchStanza(instanceModel(id), s).VramMB
 	}
 	return 0
 }

@@ -37,6 +37,9 @@ type ModelStatus struct {
 	Info *ModelInfo `json:"info,omitempty"`
 	// Peers lists every configured peer that serves this id, in config order.
 	Peers []PeerModelStatus `json:"peers,omitempty"`
+	// Variant names the smaller launch running in place of the full model
+	// (stanza variants); empty for the full model or when stopped.
+	Variant string `json:"variant,omitempty"`
 	// PathDefault marks the stanza a request lands on when it names no model,
 	// so the UI can gate its mode controls on that stanza's capabilities (#200).
 	PathDefault bool `json:"path_default,omitempty"`
@@ -146,7 +149,8 @@ func (r *Router) catalogStatuses() []ModelStatus {
 		fam, info := r.catalogInfo(id, s)
 		out = append(out, ModelStatus{
 			ID: id, Name: s.Name, Type: "model", Origin: "local",
-			State: string(st), Freshness: freshness, VramMB: s.VramMB, APIType: s.APIType,
+			State: string(st), Freshness: freshness, VramMB: r.launchStanza(id, s).VramMB, APIType: s.APIType,
+			Variant:      r.runningVariant(id),
 			Capabilities: publishedCaps(s.Capabilities), CloneMode: s.CloneMode, GPUs: gpus, Family: fam, Info: info,
 			PathDefault: s.Match.PathDefault,
 		})

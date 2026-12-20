@@ -1,6 +1,7 @@
 package config
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -106,6 +107,39 @@ func TestModelMetaFieldsValidate(t *testing.T) {
 	} {
 		if _, err := parseOneStanza(t, bad); err == nil {
 			t.Errorf("%q parsed, want an error", strings.TrimSpace(bad))
+		}
+	}
+}
+
+func TestStanzaVariants(t *testing.T) {
+	base := "start_port: 5900\nstanzas:\n  - model_id: m\n    command: \"x -m q8 --port {port}\"\n    vram_mb: 30000\n    device: \"1\"\n"
+	cfg, err := Parse([]byte(base + "    env: [\"A=1\"]\n    variants:\n      - {name: small, command: \"x -m q4 --port {port}\", vram_mb: 12000, context_length: 32768}\n      - {command: \"x -m q3 --port {port}\", vram_mb: 9000, env: [\"B=2\"]}\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := cfg.Stanza("m")
+	if s.VariantCount() != 2 {
+		t.Fatalf("variants = %d", s.VariantCount())
+	}
+	v := s.Variant(1)
+	if v.ModelID != "m" || v.VramMB != 12000 || v.ContextLength != 32768 || v.Port != s.Port ||
+		!strings.Contains(v.Command, fmt.Sprintf("--port %d", s.Port)) || v.Env[0] != "A=1" || v.VariantName != "small" {
+		t.Fatalf("variant 1 = %+v", v)
+	}
+	if w := s.Variant(2); w.VariantName != "variant-2" || w.Env[0] != "B=2" {
+		t.Fatalf("variant 2 name %q env %v", w.VariantName, w.Env)
+	}
+	if s.Variant(0) != s || s.Variant(9) != nil {
+		t.Fatal("Variant(0) must be the stanza and an out-of-range index nil")
+	}
+	for extra, want := range map[string]string{
+		"    variants:\n      - {command: \"x --port {port}\", vram_mb: 30000}\n":                   "smaller",
+		"    variants:\n      - {vram_mb: 1000}\n":                                                  "command",
+		"    max_instances: 2\n    variants:\n      - {command: \"x --port {port}\", vram_mb: 1}\n": "max_instances",
+		"    variants:\n      - {command: \"x --port {port}\", vram_mb: 1, context_length: -1}\n":   "context_length",
+	} {
+		if _, err := Parse([]byte(base + extra)); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%q: err = %v, want %q", extra, err, want)
 		}
 	}
 }
