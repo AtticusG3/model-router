@@ -103,6 +103,7 @@ listen: 0.0.0.0:18080
 start_port: 5800          # base for auto-allocated ports
 reserved_ports: [8081, 6333]
 headroom_mb: 0            # MB left unbooked on every GPU; default 0
+pause_state_file: ""      # optional: keeps operator pauses across restarts
 max_request_body_mb: 256  # cap on one request body; over it is 413 before any load; default 256
 voice_dir: /opt/ai/state/voices  # enables the router voice library; empty = backend voices only
 voice_max_mb: 10          # cap on one library clip; default 10
@@ -1161,9 +1162,10 @@ line lists each peer's skip reason (`cooling`, `telemetry stale`,
 |------|---------|
 | `/v1/*`, `/v/*`, `/sdapi/v1/*`, `/rerank`, `/reranking`, `/infill`, `/completion`, `/props`, `/slots`, `/tokenize`, `/detokenize`, `/apply-template` | Passthrough to the resolved backend. `/` is the same when a model id is present. |
 | `/v1/models` | One row per mesh `model_id`: every local stanza, plus models listed by fresh router peers and by openai peers. No aliases, no pools, no `peer/model` ids. Rows carry deployment metadata (`context_length`, `max_completion_tokens`, `architecture`, `supported_parameters`, `default_parameters`, ...); see Model metadata. |
-| `POST /_router/load`, `POST /_router/unload` | This node's admission. Body `{"model_id":"..."}`. Unload of a model id stops every instance. |
+| `POST /_router/load`, `POST /_router/unload` | This node's admission. Body `{"model_id":"..."}`. Unload of a model id stops every instance. A load of a paused model is `503` with `Retry-After`. |
+| `POST /_router/pause`, `POST /_router/pause/{model_id}`, `POST /_router/resume`, `POST /_router/resume/{model_id}` | Operator pause for the node or one model (id or alias; unknown: 404). See Pause. |
 | `GET`, `DELETE /v1/videos/{id}` and `/v1/audio/generations/{id}`, `GET .../{id}/content` | Async job follow-ups, routed by job id to the instance or peer that owns the job. Unknown id: 404. See Async jobs. |
-| `GET /_router/status` | Node name, catalog, local telemetry, cached peers, running async jobs per model (`jobs`). |
+| `GET /_router/status` | Node name, catalog, local telemetry, cached peers, running async jobs per model (`jobs`), and what is paused (`paused`: `{"node":bool,"models":[...]}`). |
 | `GET /_router/telemetry` | The snapshot peers pull. |
 | `GET /_router/logs` | Router, upstream, and mesh rings, plus a scrape of each running backend's `/metrics`. |
 | `GET /_router/logs/{model_id}` | One model's log ring as JSON (`lines`), for the UI's polling fallback when a proxy holds the live stream open (ids may contain slashes). Unknown id: 404. |
@@ -1176,6 +1178,31 @@ line lists each peer's skip reason (`cooling`, `telemetry stale`,
 | `GET /ui/` | Embedded operator UI. |
 | `GET /health` | `OK`. |
 | `GET /metrics` | Prometheus: up, running models, running async jobs per model, GPU free and reclaimable, peer freshness, requests, latency, tokens by kind (`prompt` includes cache hits, `cached`, `completion`), and prefill/decode phase tokens and seconds (`model_router_phase_tokens_total` / `model_router_phase_seconds_total{phase="prefill"|"decode"}`; tokens ÷ seconds is pp or tg speed). |
+
+### Pause
+
+An operator can stop new work on the whole node or on one model without
+editing the config. A pause applies to the next request; requests already
+running always finish.
+
+- A client request for a paused model goes to a peer that has the model (the
+  usual peer walk). When no peer takes it, the client gets `503` with
+  `Retry-After: 60`. A request that came from a peer is not walked on; it
+  gets the `503`.
+- A peer's `POST /_router/load` for a paused model is `503` with `Retry-After`,
+  so the mesh cannot route around a pause.
+- Telemetry carries `node_paused` and `paused` (shared models only). Peers
+  leave a paused node or model out of their walk.
+- `?unload=true` on a pause unloads each affected model once its last running
+  request ends. Without it, a paused model stays loaded (default).
+- A resume of one model does not lift a node pause, and the other way round.
+- `pause_state_file` (top level, optional) keeps the state across restarts:
+  written atomically on every change and read at start-up. An unreadable file
+  is logged and the node starts unpaused. Without it, pauses live in memory
+  only. A config reload never changes the pause state.
+- `/metrics`: `model_router_paused{node,model}` (`model=""` for the node).
+- The dashboard has a Pause node / Resume node toggle and a Pause / Resume
+  button on each local model row; a paused row shows `paused`.
 
 ### Model metadata
 

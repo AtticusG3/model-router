@@ -76,6 +76,13 @@ func (b *metaBackend) last(t *testing.T, path string) []byte {
 // (already indented for the stanza).
 func metaRouter(t *testing.T, backendURL, extra string) (*Router, http.Handler) {
 	t.Helper()
+	return metaRouterWith(t, backendURL, "", extra)
+}
+
+// metaRouterWith is metaRouter with extra top-level YAML (top) as well as
+// extra stanza lines.
+func metaRouterWith(t *testing.T, backendURL, top, extra string) (*Router, http.Handler) {
+	t.Helper()
 	u, err := url.Parse(backendURL)
 	if err != nil {
 		t.Fatal(err)
@@ -83,7 +90,7 @@ func metaRouter(t *testing.T, backendURL, extra string) (*Router, http.Handler) 
 	cfg, err := config.Parse([]byte(fmt.Sprintf(`
 start_port: 5900
 admit_timeout_seconds: 2
-stanzas:
+%sstanzas:
   - model_id: m
     command: "fake --port {port}"
     vram_mb: 0
@@ -91,7 +98,7 @@ stanzas:
     health_check: /health
     spin_up_seconds: 5
     port: %s
-%s`, u.Port(), extra)))
+%s`, top, u.Port(), extra)))
 	if err != nil {
 		t.Fatalf("config: %v", err)
 	}

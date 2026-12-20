@@ -59,6 +59,16 @@ func (r *Router) serveLocalTarget(w http.ResponseWriter, req *http.Request, mode
 	}
 	incomingPeer := req.Header.Get("X-Model-Router-Peer") != ""
 	s := r.cfg().Stanza(modelID)
+	// A paused model takes no new work here. A client's request goes to a
+	// peer that has the model; a peer's request, or one no peer takes, gets
+	// 503 with Retry-After. Requests already running are not touched.
+	if err := r.pausedRefusal(modelID); err != nil {
+		if !incomingPeer && r.serveSpill(w, req, modelID) {
+			return
+		}
+		writePaused(w, err)
+		return
+	}
 	// One admit budget for the whole local path: a sibling retry after the
 	// first slot wait times out must not start a second full wait.
 	if s != nil && s.APIType == config.APITypeSpeech && isSynthesis(req) {

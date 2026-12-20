@@ -449,6 +449,14 @@ func handleMetrics(r *Router) http.HandlerFunc {
 		fmt.Fprintf(&sb, "# TYPE model_router_up gauge\n")
 		fmt.Fprintf(&sb, "model_router_up{node=%q} 1\n", r.node)
 
+		ps := r.PauseState()
+		fmt.Fprintf(&sb, "# HELP model_router_paused 1 if an operator paused the node (model=\"\") or a model\n")
+		fmt.Fprintf(&sb, "# TYPE model_router_paused gauge\n")
+		fmt.Fprintf(&sb, "model_router_paused{node=%q,model=\"\"} %d\n", r.node, map[bool]int{true: 1}[ps.Node])
+		for _, id := range ps.Models {
+			fmt.Fprintf(&sb, "model_router_paused{node=%q,model=%q} 1\n", r.node, id)
+		}
+
 		fmt.Fprintf(&sb, "# HELP model_router_model_running 1 if the local backend is running\n")
 		fmt.Fprintf(&sb, "# TYPE model_router_model_running gauge\n")
 		fmt.Fprintf(&sb, "# HELP model_router_model_vram_mb stanza reservation in MB\n")

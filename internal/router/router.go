@@ -43,8 +43,10 @@ type Router struct {
 	spawn     spawner              // tests inject a fake; nil uses the GOOS default
 	admitWait chan struct{}        // 1-buffer poke when occupancy/unload may free VRAM
 	shutdown  chan struct{}
-	shutOnce  sync.Once
-	reloader  *config.Reloader // set once at startup, before the server takes requests; nil in most tests
+	// pause is the operator pause state (see pause.go); not config.
+	pause    pauses
+	shutOnce sync.Once
+	reloader *config.Reloader // set once at startup, before the server takes requests; nil in most tests
 
 	coolMu    sync.Mutex
 	cooldowns map[string]*startCooldown // stanza model id -> failed-start state
@@ -112,6 +114,7 @@ func New(cfg *config.Config, logger *Logger, node string) *Router {
 	}
 	r.imageSteps = r.defaultImageSteps
 	r.cfgp.Store(cfg)
+	r.loadPause(cfg.PauseStateFile)
 	return r
 }
 

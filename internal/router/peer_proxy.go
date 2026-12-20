@@ -75,7 +75,7 @@ func (r *Router) rankPeers(modelID string, slotSpill bool) (ranked []Target, soo
 	var ready, admit, wait, full []rankedPeer
 	wantCaption, allowFallback := r.localImageCaption(modelID)
 	for _, p := range r.PeerList() {
-		if !r.peerHasModel(p, modelID) {
+		if !r.peerHasModel(p, modelID) || r.peerPaused(p.Name, modelID) {
 			continue
 		}
 		match := wantCaption == "" || r.peerMatchesImagePipeline(p.Name, modelID, wantCaption)

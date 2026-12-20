@@ -458,6 +458,9 @@ type Config struct {
 	// HeadroomMB is memory left unbooked on every GPU. Admission and every
 	// published free figure subtract it; vram_mb is unchanged. Default 0.
 	HeadroomMB int64 `yaml:"headroom_mb"`
+	// PauseStateFile keeps operator pauses (POST /_router/pause) across
+	// restarts. Empty = pauses live in memory only.
+	PauseStateFile string `yaml:"pause_state_file"`
 	// AdmitTimeoutSeconds caps how long a request waits for local GPU room
 	// (re-trying peers meanwhile) before it gets 503 with Retry-After.
 	// Default 60.
