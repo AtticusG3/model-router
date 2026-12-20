@@ -1149,7 +1149,7 @@
       // left out here rather than marked lost while the peer still runs them.
       actLive.forEach((e,k)=>{if(e.node)actLive.delete(k)});
       actPaint(actWithPeers(d.entries||[]),d.in_progress||[]);
-      $('activity-hint').textContent='Polling every 3 s · in-memory on this node · peer requests show live only';
+      $('activity-hint').textContent='Polling every 3 s · '+actKept(d)+' · peer requests show live only';
     }catch(e){
       // Keep the rows already on screen; a failed poll should not wipe the table.
       $('activity-hint').textContent=e.message;
@@ -1157,6 +1157,31 @@
     }
   }
   let actFirst=true,acts=new Map(),actRows=[],actLive=new Map();
+  // actKept says whether this node keeps Activity on disk (activity.store) or in memory only.
+  const actKept=d=>d&&d.stored?'kept on disk on this node':'in-memory on this node';
+  // actHistory draws the hourly charts and the per-model table from /_router/activity/series,
+  // which counts every stored row, not just the 200 in the table. Hours with no requests are zero.
+  async function actHistory(){
+    let d;
+    try{d=await json('/_router/activity/series?hours=24')}catch(e){return}
+    const b=d.buckets||[],hours=[],now=Math.floor(Date.now()/3600000);
+    for(let h=now-23;h<=now;h++)hours.push(h);
+    const by=f=>hours.map(h=>b.filter(x=>Math.floor(Date.parse(x.hour)/3600000)===h).reduce((s,x)=>s+f(x),0));
+    spark($('hist-tok'),by(x=>x.prompt_tokens+x.completion_tokens),'#4dff88');
+    spark($('hist-req'),by(x=>x.requests),'#8fb6ff');
+    spark($('hist-err'),by(x=>x.errors),'#ff5d5d');
+    const models=new Map();
+    b.forEach(x=>{const m=models.get(x.model)||{model:x.model,requests:0,errors:0,prompt:0,gen:0,timed:0,q:0,p:0,d:0};
+      m.requests+=x.requests;m.errors+=x.errors;m.prompt+=x.prompt_tokens;m.gen+=x.completion_tokens;
+      m.timed+=x.timed;m.q+=x.queue_ms;m.p+=x.prefill_ms;m.d+=x.decode_ms;models.set(x.model,m)});
+    const rows=[...models.values()].sort((a,b)=>b.requests-a.requests);
+    const mean=(v,m)=>m.timed?fmtDur(Math.round(v/m.timed)):'—';
+    $('hist-models').innerHTML=rows.length?rows.map(m=>'<tr><td>'+esc(m.model||'—')+'</td><td>'+m.requests+'</td><td>'+m.errors+'</td><td>'+m.prompt+'</td><td>'+m.gen+'</td><td>'+mean(m.q,m)+'</td><td>'+mean(m.p,m)+'</td><td>'+mean(m.d,m)+'</td></tr>').join(''):'<tr><td colspan="8" class="subtle">No requests in the last 24 hours.</td></tr>';
+    const timed=rows.filter(m=>m.timed).slice(0,5),top=Math.max(1,...timed.map(m=>(m.q+m.p+m.d)/m.timed));
+    const pct=(v,m)=>(100*v/m.timed/top).toFixed(1)+'%';
+    $('hist-phase').innerHTML=timed.length?timed.map(m=>'<div class="phase-row"><span title="'+esc(m.model)+'">'+esc(m.model)+'</span><div class="phase-track" title="queue '+mean(m.q,m)+' · prefill '+mean(m.p,m)+' · decode '+mean(m.d,m)+'"><i class="phase-q" style="width:'+pct(m.q,m)+'"></i><i class="phase-p" style="width:'+pct(m.p,m)+'"></i><i class="phase-d" style="width:'+pct(m.d,m)+'"></i></div></div>').join(''):'<p class="subtle">No timed requests yet.</p>';
+  }
+  window.actHistory=actHistory;
   // The peer filter matches the server's origin field: Local is a client of this node, 'p:'+name a request that peer sent.
   function actMatch(e){const f=$('act-peer').value;return !f||e.origin===(f==='local'?f:f.slice(2))}
   // Peer options are the configured peers, every origin in the rows (a sender need not be configured) and the current pick, so it never drops.
@@ -1168,11 +1193,11 @@
   // A proxy that holds the stream back sends no snapshot, so after ACT_STREAM_WAIT
   // (or on an error before the first snapshot) the view polls every 3 s instead.
   const ACT_STREAM_WAIT=5000,ACT_MAX=200,ACT_LOST_MS=60000; // ACT_MAX is the server's ring size.
-  let actES=null,actWait=0,actPollTimer=0;
+  let actES=null,actWait=0,actPollTimer=0,actHistTimer=0;
   function actStop(){
     if(actES)actES.close();
     actES=null;
-    clearTimeout(actWait);clearInterval(actPollTimer);
+    clearTimeout(actWait);clearInterval(actPollTimer);clearInterval(actHistTimer);
   }
   function actPoll(){
     actStop();
@@ -1181,6 +1206,8 @@
   }
   function actStart(){
     actStop();
+    actHistory();
+    actHistTimer=setInterval(actHistory,60000);
     if(!window.EventSource)return actPoll();
     const es=actES=new EventSource('/_router/activity/stream');
     let live=false;
@@ -1190,7 +1217,7 @@
       const d=JSON.parse(ev.data);
       actLive.clear();
       actPaint(actWithPeers(d.entries||[]),d.in_progress||[]);
-      $('activity-hint').textContent='Live · in-memory on this node';
+      $('activity-hint').textContent='Live · '+actKept(d);
     });
     // progress lists what runs here and on peers; done is a finished row that takes over its running row.
     es.addEventListener('progress',ev=>actPaint(actRows,JSON.parse(ev.data).in_progress||[]));
@@ -1455,6 +1482,7 @@
     $('capture-parsed').innerHTML='';
     ['capture-req','capture-resp','capture-req-h','capture-resp-h'].forEach(k=>{$(k).textContent=''});
     $('capture-toggle').disabled=true;
+    $('capture-delete').hidden=true;
     setCapView('raw');
     if(row)row.setAttribute('aria-busy','true');
     if(!dlg.open)dlg.showModal();
@@ -1480,6 +1508,7 @@
       $('capture-req-h').textContent=prettyHeaders(cap.req_headers);
       $('capture-resp-h').textContent=prettyHeaders(cap.resp_headers);
       $('capture-toggle').disabled=false;
+      $('capture-delete').hidden=false;$('capture-delete').dataset.id=id;
       setCapView(p.ok?'parsed':'raw');
     }catch(err){
       $('capture-meta').textContent='Capture unavailable';
@@ -1501,6 +1530,15 @@
     openCapture(row.dataset.id, row);
   });
   $('capture-close').onclick=()=>$('activity-dialog').close();
+  // Delete capture forgets the bodies of one row, here and in the on-disk store; the row stays.
+  window.deleteCapture=async function(id){
+    try{
+      await json('/_router/activity/'+encodeURIComponent(id),{method:'DELETE'});
+      actRows=actRows.map(e=>!e.node&&String(e.id)===String(id)?Object.assign({},e,{has_capture:false}):e);
+      $('activity-dialog').close();actRender();say('✓ Capture '+id+' deleted');
+    }catch(e){say('✗ Delete failed: '+e.message,'err')}
+  };
+  $('capture-delete').onclick=()=>window.deleteCapture($('capture-delete').dataset.id);
 
   // ---- Logs ----
   // One live transcript fed by GET /logs/stream[/...]. The stream is open only

@@ -177,12 +177,16 @@ func (r *Router) traceProxy(req *http.Request, rec *activityWriter, entry Activi
 		respModel = responseModel(rec.body.Bytes())
 	}
 	var respBody []byte
+	// A no-capture request exports no body and nothing read from one.
+	content := r.traceContent && !rec.noCap
+	if rec.noCap {
+		reqBody = nil
+	}
 	held := int64(len(reqBody))
-	if r.traceContent && !rec.media {
+	if content && !rec.media {
 		respBody = rec.body.Bytes()
 		held += int64(len(respBody))
 	}
-	content := r.traceContent
 	upgrade := rec.ws != nil
 	r.tracer.Enqueue(tracing.Item{
 		Bytes: held,

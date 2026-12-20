@@ -117,6 +117,7 @@ func New(cfg *config.Config, logger *Logger, node string) *Router {
 	r.imageSteps = r.defaultImageSteps
 	r.cfgp.Store(cfg)
 	r.loadPause(cfg.PauseStateFile)
+	r.openActivityStore(cfg.Activity.Store)
 	return r
 }
 

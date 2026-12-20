@@ -96,7 +96,7 @@ func handleActivity(r *Router) http.HandlerFunc {
 		// both lists under one id, never in neither.
 		a := r.Activity()
 		running := a.InProgress()
-		writeJSON(w, map[string]any{"entries": a.List(), "in_progress": running})
+		writeJSON(w, map[string]any{"entries": a.List(), "in_progress": running, "stored": a.Stored()})
 	}
 }
 
@@ -130,7 +130,7 @@ func handleActivityStream(r *Router) http.HandlerFunc {
 			fmt.Fprintf(w, "event: %s\ndata: %s\n\n", event, b)
 			fl.Flush()
 		}
-		send("snapshot", map[string]any{"entries": rows, "in_progress": running})
+		send("snapshot", map[string]any{"entries": rows, "in_progress": running, "stored": a.Stored()})
 		seen := map[string]liveRow{}
 		var last []byte
 		progress := func() {
@@ -185,6 +185,19 @@ func parseActivityID(w http.ResponseWriter, req *http.Request) (int, bool) {
 
 func handleActivityCapture(r *Router) http.HandlerFunc {
 	return func(w http.ResponseWriter, req *http.Request) {
+		if req.Method == http.MethodDelete {
+			id, err := strconv.Atoi(req.PathValue("id"))
+			if err != nil || id < 1 {
+				http.Error(w, "invalid activity id", http.StatusBadRequest)
+				return
+			}
+			if !r.Activity().DeleteCapture(id) {
+				http.Error(w, "capture not found", http.StatusNotFound)
+				return
+			}
+			writeJSON(w, map[string]any{"status": "deleted", "id": id})
+			return
+		}
 		id, ok := parseActivityID(w, req)
 		if !ok {
 			return
@@ -227,5 +240,28 @@ func handleActivityBlob(r *Router) http.HandlerFunc {
 		// The capture lives until the ring evicts it, so a short cache is safe.
 		w.Header().Set("Cache-Control", "private, max-age=600")
 		_, _ = w.Write(data)
+	}
+}
+
+// handleActivitySeries serves hourly per-model totals for the Activity charts:
+// requests, errors, tokens and queue / prefill / decode time. ?hours= picks
+// the window (default 24, at most 14 days).
+func handleActivitySeries(r *Router) http.HandlerFunc {
+	return func(w http.ResponseWriter, req *http.Request) {
+		if req.Method != http.MethodGet {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		hours := 24
+		if v := req.URL.Query().Get("hours"); v != "" {
+			n, err := strconv.Atoi(v)
+			if err != nil || n < 1 || n > int(seriesKeep/time.Hour) {
+				http.Error(w, "hours must be 1 to 336", http.StatusBadRequest)
+				return
+			}
+			hours = n
+		}
+		since := time.Now().Add(-time.Duration(hours-1) * time.Hour)
+		writeJSON(w, map[string]any{"hours": hours, "buckets": r.Activity().Series(since)})
 	}
 }
