@@ -443,6 +443,7 @@ func (r *Router) proxyToWriter(w http.ResponseWriter, req *http.Request, baseURL
 			// backend still refuses a foreign page. r is ReverseProxy's clone,
 			// so the Activity capture records the headers as received.
 			rt.scrubTraceHeaders(r, target)
+			setPeerCredentials(r, rt.peerForTarget(target))
 			if origin := r.Header.Get("Origin"); origin == "" || originMatchesHost(origin, req.Host) {
 				for h := range r.Header {
 					if h == "Origin" || h == "Referer" || strings.HasPrefix(h, "Sec-Fetch-") {

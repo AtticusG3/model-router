@@ -44,7 +44,9 @@ type Router struct {
 	admitWait chan struct{}        // 1-buffer poke when occupancy/unload may free VRAM
 	shutdown  chan struct{}
 	// pause is the operator pause state (see pause.go); not config.
-	pause    pauses
+	pause pauses
+	// peerCat is what discover_models peers listed (see peer_models.go).
+	peerCat  peerCatalogs
 	shutOnce sync.Once
 	reloader *config.Reloader // set once at startup, before the server takes requests; nil in most tests
 

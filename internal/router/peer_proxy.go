@@ -171,6 +171,15 @@ func parseRetryAfter(v string) time.Duration {
 // the operator wrote plus the catalog its telemetry advertises; an openai peer
 // or an older router that sends no catalog has only the written list.
 func (r *Router) peerModels(p *config.Peer) []string {
+	if p.DiscoverModels {
+		out := slices.Clone(p.Models)
+		for _, m := range r.discoveredModels(p.Name) {
+			if !slices.Contains(out, m) {
+				out = append(out, m)
+			}
+		}
+		return out
+	}
 	t, _, _ := r.peers.Entry(p.Name)
 	if t == nil {
 		return p.Models
@@ -583,6 +592,7 @@ func (r *Router) peerLoad(ctx context.Context, p *config.Peer, modelID string) e
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-Model-Router-Peer", r.node)
+	setPeerCredentials(req, p)
 	resp, err := r.httpc.Do(req)
 	if err != nil {
 		return fmt.Errorf("peer %s load: %w", p.Name, err)

@@ -104,6 +104,7 @@ start_port: 5800          # base for auto-allocated ports
 reserved_ports: [8081, 6333]
 headroom_mb: 0            # MB left unbooked on every GPU; default 0
 pause_state_file: ""      # optional: keeps operator pauses across restarts
+peer_discover_seconds: 3600  # how often discover_models peers are listed again
 max_request_body_mb: 256  # cap on one request body; over it is 413 before any load; default 256
 voice_dir: /opt/ai/state/voices  # enables the router voice library; empty = backend voices only
 voice_max_mb: 10          # cap on one library clip; default 10
@@ -199,10 +200,15 @@ peers:
     base_url: http://10.99.0.36:8082
     models: [sdxl-turbo, qwen3-embedding-4b]  # optional: telemetry catalog adds to it
     body_field: model      # field rewritten to the peer-local id before proxy
+    api_key_env: ""        # optional: env var with this peer's own key (sent as Bearer)
   - name: openrouter
     kind: openai           # proxy only; no /_router, no telemetry
     base_url: https://openrouter.ai/api/v1
     models: [some-upstream-id]
+    api_key_env: OPENROUTER_API_KEY  # client credentials are never forwarded to a peer
+    discover_models: false # optional (openai only): add models from the peer's own list
+    include: []            # required with discover_models: globs over model ids, "*" crosses "/"
+    exclude: []            # optional: globs dropped after include
 
 discovery:
   enabled: true            # false makes no scan connections
@@ -1203,6 +1209,27 @@ running always finish.
 - `/metrics`: `model_router_paused{node,model}` (`model=""` for the node).
 - The dashboard has a Pause node / Resume node toggle and a Pause / Resume
   button on each local model row; a paused row shows `paused`.
+
+### Peer model discovery
+
+An `openai` peer with `discover_models: true` has its model list fetched at
+start-up and every `peer_discover_seconds` (default 3600). The list URL is the
+base URL plus `/models` when the base has a path (`https://openrouter.ai/api/v1`
+lists `/api/v1/models`), else `/v1/models`. The call sends the peer's own key
+(`api_key_env`) and no client credential.
+
+- Only ids matching an `include` glob and no `exclude` glob are added.
+  `include` is required, so a hosted catalogue of hundreds of models is never
+  added by accident; `["*"]` takes everything. In a glob `*` matches any run
+  of characters including `/`, `?` one character.
+- The ids are added to the peer's static `models`, route like them and show
+  on `/v1/models` as remote rows, with `context_length` and
+  `max_completion_tokens` when the upstream reports them (`top_provider`,
+  `context_length` or `max_model_len`).
+- A failed fetch keeps the last good list. The mesh log notes the failure once
+  and the recovery once, not every round.
+- `discover_models` on a `router` peer is a config error: router peers already
+  list their models in telemetry.
 
 ### Model metadata
 

@@ -360,6 +360,9 @@ func (r *Router) publishedMeta(ms ModelStatus) *PublishedMeta {
 		return nil
 	}
 	for _, p := range r.PeerList() {
+		if m := r.discoveredMeta(p.Name, ms.ID); m != nil {
+			return m
+		}
 		t, _, fresh := r.peers.Entry(p.Name)
 		if t != nil && fresh && t.ModelMeta[ms.ID] != nil {
 			return t.ModelMeta[ms.ID]
