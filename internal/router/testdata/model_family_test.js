@@ -127,12 +127,12 @@ global.fetch = async (url) => {
     };
   };
   const off = 'Available once this model is loading or loaded on this node';
-  assert.deepStrictEqual(acts('stopped-chat'), { open: 'off', tip: off, toggle: ['load Load'] });
-  assert.deepStrictEqual(acts('mystery-model'), { open: 'off', tip: off, toggle: ['load Load'] }, 'no state reads as stopped');
-  assert.deepStrictEqual(acts('running-chat'), { open: 'link', tip: undefined, toggle: ['unload Unload'] }, 'stale freshness still unloads');
-  assert.deepStrictEqual(acts('starting-chat'), { open: 'link', tip: undefined, toggle: ['disabled  Loading…'] });
+  assert.deepStrictEqual(acts('stopped-chat'), { open: 'off', tip: off, toggle: ['load Load', 'pause Pause'] });
+  assert.deepStrictEqual(acts('mystery-model'), { open: 'off', tip: off, toggle: ['load Load', 'pause Pause'] }, 'no state reads as stopped');
+  assert.deepStrictEqual(acts('running-chat'), { open: 'link', tip: undefined, toggle: ['unload Unload', 'pause Pause'] }, 'stale freshness still unloads');
+  assert.deepStrictEqual(acts('starting-chat'), { open: 'link', tip: undefined, toggle: ['disabled  Loading…', 'pause Pause'] });
   assert.match(cells('starting-chat')[4], /aria-busy="true"><span class="spinner"/);
-  assert.deepStrictEqual(acts('stopping-chat'), { open: 'off', tip: off, toggle: ['disabled  Unloading…'] });
+  assert.deepStrictEqual(acts('stopping-chat'), { open: 'off', tip: off, toggle: ['disabled  Unloading…', 'pause Pause'] });
   assert.strictEqual(text(cells('remote-chat')[4]), '—', 'remote rows get no Open UI or Load/Unload control');
   assert.match(cells('running-chat')[4], /<a class="ghost" href="\/upstream\/running-chat\/" target="_blank" rel="noopener">Open UI<\/a>/);
 

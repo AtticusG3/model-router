@@ -270,6 +270,8 @@ html.fx .shell{animation:power-on .24s ease-out 1}
 .state.starting,.state.stale,.state.stopping{color:var(--amber)}
 .state.starting:before,.state.stale:before,.state.stopping:before{background:none;content:"◐";content:"◐" / ""}
 .state.failed{color:var(--red)}
+.state.paused{color:var(--amber)}
+.state.paused:before{background:none;content:"⏸";content:"⏸" / ""}
 .state.failed:before{background:none;content:"✕";content:"✕" / ""}
 .state.remote,.state.available{color:var(--blue)}
 .state.remote:before,.state.available:before{background:none;content:"◇";content:"◇" / ""}

@@ -272,6 +272,8 @@ func (r *Router) TelemetrySnapshot() *Telemetry {
 		Catalog:      r.localModelIDs(),
 		HFRepos:      r.localHFRepos(),
 		ModelMeta:    r.localModelMeta(),
+		NodePaused:   r.PauseState().Node,
+		Paused:       r.sharedPaused(),
 		Timestamp:    now.Unix(),
 	}
 	if r.activity != nil {

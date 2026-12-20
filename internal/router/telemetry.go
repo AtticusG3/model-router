@@ -32,7 +32,11 @@ type Telemetry struct {
 	// modalities, defaults), so a peer's /v1/models row carries it. Older
 	// peers omit it.
 	ModelMeta map[string]*PublishedMeta `json:"model_meta,omitempty"`
-	Timestamp int64                     `json:"timestamp"`
+	// NodePaused and Paused say what an operator paused here, so peers stop
+	// routing to it. Older peers omit both.
+	NodePaused bool     `json:"node_paused,omitempty"`
+	Paused     []string `json:"paused,omitempty"`
+	Timestamp  int64    `json:"timestamp"`
 	// InProgress is the node's running logged requests and Recent its newest
 	// finished rows; node plus id keys a request across the mesh.
 	InProgress []InProgressEntry `json:"in_progress,omitempty"`
@@ -289,7 +293,13 @@ func (s *PeerSyncer) syncOnce() {
 			continue // openai peers have no control API
 		}
 		url := p.BaseURL + "/_router/telemetry"
-		resp, err := s.client.Get(url)
+		treq, err := http.NewRequest(http.MethodGet, url, nil)
+		if err != nil {
+			s.cache.SetErr(p.Name, err)
+			continue
+		}
+		setPeerCredentials(treq, p)
+		resp, err := s.client.Do(treq)
 		if err != nil {
 			s.cache.SetErr(p.Name, err)
 			s.note(p.Name, err.Error())

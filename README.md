@@ -91,6 +91,7 @@ Flags: `-config` (default `/opt/ai/config/model-router.yaml`), `-listen`
 | `/sdapi/v1/*` | sd.cpp/A1111 passthrough |
 | `/v1/models` | unique mesh models (local + reachable remotes, no selectors), each with OpenRouter-style deployment metadata: `context_length`, `max_completion_tokens`, `architecture` modalities, `thinking_levels`, `supported_parameters`, `default_parameters` (omitted when unknown; SPEC, Model metadata) |
 | `/_router/load`, `/_router/unload` | local-only control (this node's admission; peers call these) |
+| `/_router/pause[/{model_id}]`, `/_router/resume[/{model_id}]` | operator pause: no new work on the node or a model, running requests finish, clients spill to peers, optional `?unload=true`; kept across restarts with `pause_state_file` |
 | `/_router/status`, `/_router/telemetry`, `/_router/logs` | status, peer telemetry, router/upstream/mesh rings, backend `/metrics` scrapes |
 | `/logs`, `/logs/stream[/proxy\|/upstream\|/mesh\|/{model_id}]` | plain-text logs: `/logs` is the buffer, the stream paths stay open (history first unless `?no-history`) |
 | `/_router/logs/{model_id}` | one model's ring as JSON, for the Logs page when a proxy buffers the live stream |
@@ -173,6 +174,19 @@ security:
 ```
 
 `MODEL_ROUTER_API_KEYS` (comma separated) adds keys from the environment.
+
+A client's key is for this router only. Its `Authorization`, `x-api-key` and
+`Proxy-Authorization` headers are removed from every request sent on to a peer,
+router or OpenAI-compatible upstream alike, including model loads, job polls and
+the telemetry poll. A peer that needs a key gets its own: set `api_key_env` on
+the peer to the name of an environment variable holding it, and the router
+sends it as `Authorization: Bearer`. An OpenAI-compatible peer can also fill
+its model list itself: `discover_models: true` with `include` globs (required)
+and optional `exclude` fetches the peer's list hourly and keeps the last good
+one if a fetch fails (SPEC, Peer model discovery). Config check fails if that variable is
+unset, naming the variable and never the value. This node's own backends still
+receive the client's header (a `llama-server --api-key` needs it, and it does
+not leave the host).
 
 The client IP is the socket peer. `X-Forwarded-For` / `X-Real-IP` are believed
 only when the peer is in `trusted_proxies`; otherwise they are ignored.

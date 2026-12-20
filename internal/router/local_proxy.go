@@ -64,6 +64,16 @@ func (r *Router) serveLocalTarget(w http.ResponseWriter, req *http.Request, mode
 	}
 	incomingPeer := req.Header.Get("X-Model-Router-Peer") != ""
 	s := r.cfg().Stanza(modelID)
+	// A paused model takes no new work here. A client's request goes to a
+	// peer that has the model; a peer's request, or one no peer takes, gets
+	// 503 with Retry-After. Requests already running are not touched.
+	if err := r.pausedRefusal(modelID); err != nil {
+		if !incomingPeer && r.serveSpill(w, req, modelID) {
+			return
+		}
+		writePaused(w, err)
+		return
+	}
 	// One admit budget for the whole local path: a sibling retry after the
 	// first slot wait times out must not start a second full wait.
 	if s != nil && s.APIType == config.APITypeSpeech && isSynthesis(req) {
@@ -438,6 +448,7 @@ func (r *Router) proxyToWriter(w http.ResponseWriter, req *http.Request, baseURL
 			// backend still refuses a foreign page. r is ReverseProxy's clone,
 			// so the Activity capture records the headers as received.
 			rt.scrubTraceHeaders(r, target)
+			setPeerCredentials(r, rt.peerForTarget(target))
 			if origin := r.Header.Get("Origin"); origin == "" || originMatchesHost(origin, req.Host) {
 				for h := range r.Header {
 					if h == "Origin" || h == "Referer" || strings.HasPrefix(h, "Sec-Fetch-") {
