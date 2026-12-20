@@ -4,18 +4,27 @@ All notable changes to this project are recorded here.
 Format: [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/). Versions: [SemVer 2.0.0](https://semver.org/spec/v2.0.0.html).
 Dates are YYYY-MM-DD (AEST).
 
-Tags: `v0.1.0` (back-filled from the merges on `master` up to 2026-11-22, re-pointed onto the rewritten history), `v0.2.0` (22 Nov 2026), `v0.3.0` (22 Nov 2026), `v0.4.0` (26 Nov 2026) and `v0.5.0` (20 Dec 2026). Pre-1.0: a breaking change bumps the minor version. Release bodies are written from the version's section following the `writing-release-notes` rules, not pasted.
+Tags: `v0.1.0` (back-filled from the merges on `master` up to 2026-11-22, re-pointed onto the rewritten history), `v0.2.0` (22 Nov 2026), `v0.3.0` (22 Nov 2026), `v0.4.0` (26 Nov 2026), `v0.5.0` (20 Dec 2026) and `v0.6.0` (21 Dec 2026). Pre-1.0: a breaking change bumps the minor version. Release bodies are written from the version's section following the `writing-release-notes` rules, not pasted.
 
 ## [Unreleased]
 
+Nothing yet.
+
+## [0.6.0] - 2026-12-21
+
+### Upgrade notes
+
+- Nothing to change: a binary swap is enough. No config keys, flags or routes changed.
+- The operator UI now keeps two settings in the browser's `localStorage` (`model-router.theme` and `model-router.fx`). Nothing else is stored client-side.
+
 ### Added
 
-- Theme switcher in the operator UI (#254): Green (the retro look, unchanged), Light and Dark. Light and Dark are plain GOV.UK-style themes with no effects, 16px sans-serif text, underlined links and a high-visibility focus ring, at WCAG 2.2 AA contrast. With nothing saved the UI follows the computer's light or dark setting. The theme and the FX on/off choice are remembered in the browser (`model-router.theme`, `model-router.fx`); nothing else is stored.
-- Preview for HTML in Playground chat replies (#256). A finished code block gets Copy, and an `html` block (or an untagged page) also gets Preview, which runs it in a sandboxed frame with Reload, Fullscreen and Close. The page gets an opaque origin and no network access, and previewing sends nothing to the router. See [Preview HTML from a chat reply](docs/playground/html-preview.md).
+- Theme switcher in the operator UI (#254, PR #255): Green (the retro look, unchanged), Light and Dark. Light and Dark are plain GOV.UK-style themes with no effects, 16px sans-serif text, underlined links and a high-visibility focus ring, at WCAG 2.2 AA contrast. With nothing saved the UI follows the computer's light or dark setting. The theme and the FX on/off choice are remembered in the browser (`model-router.theme`, `model-router.fx`); nothing else is stored.
+- Preview for HTML in Playground chat replies (#256, PR #257). A finished code block gets Copy, and an `html` block (or an untagged page) also gets Preview, which runs it in a sandboxed frame with Reload, Fullscreen and Close. The page gets an opaque origin and no network access, and previewing sends nothing to the router. See [Preview HTML from a chat reply](docs/playground/html-preview.md).
 
 ### Fixed
 
-- In the Light and Dark themes, Playground chat replies rendered in the monospace font. They're prose again (#256).
+- In the Light and Dark themes, Playground chat replies rendered in the monospace font. They're prose again (#256, PR #257).
 
 ## [0.5.0] - 2026-12-20
 
