@@ -2,7 +2,7 @@
 
 # Open-source model-router landscape
 
-> **Type:** Explanation · **Audience:** maintainers choosing a backend · **Last reviewed:** 2026-11-22
+> **Type:** Explanation · **Audience:** maintainers choosing a backend · **Last reviewed:** 2026-12-20
 
 Date of reading: 2026-10-25. Default-branch docs and source unless a URL says otherwise.
 
@@ -324,6 +324,38 @@ Fetched and used:
 Local files read, not fetched: `README.md`, `SPEC.md`, `PLAN.md`, `internal/config/config.go`.
 
 Opened and not used as current behaviour, because they are old commits or design notes rather than `main`/`master` docs: llama-swap `proxy/config/model_config.go` at `625b2967` (path 404s on main), llama.cpp `server-models.cpp` at `0b1bad14` and `d59d455f`, tabbyAPI `backends/exllamav2/model.py` at `ed7cd3cb`, llama-swap `internal/router/design.md` (a design note, not the shipped config contract).
+
+## 7. llama-swap update, v267 to v285
+
+Date of reading: 2026-12-20. The 19 GitHub releases of `mostlygeek/llama-swap` published after the first reading (v267 on 2026-10-26 to v285 on 2026-12-20), read from their release notes and checked against `model-router` master at `ec772e3`. Dependency bumps and Windows, Docker and Kubernetes packaging are left out.
+
+### Taken up as tickets
+
+| llama-swap | What it does | model-router | Ticket |
+|---|---|---|---|
+| v284 | Strips the client's `Authorization` and `x-api-key` before proxying to a peer; a peer opts in to pass-through. | Forwarded unchanged to every peer, including `kind: openai` upstreams. Reproduced against a stub peer on 2026-12-20. | #243 |
+| v273 | `fit` selector: the largest variant (quant or context) that fits the resources free now. | Evicts or waits, then 503. | #244 |
+| v268, v285 | Pause and resume inference; global and per-model locks kept across restarts. | No operator switch. | #245 |
+| v276 | Fetches and filters a peer's `/v1/models`. | `openai` peers need a typed `models` list. | #246 |
+| v269, v282, v283 | Captures kept on disk; Activity charts; queue, prefill and decode timing per request. | 200 entries in memory, lost on restart; timings only in Prometheus. | #247 |
+
+### Worth doing later
+
+- **Do-not-capture per key or source** (v284 incognito, v285 `skipCapture`). Folded into #247.
+- **Speculative decoding stats** (v279): drafted and accepted tokens per request and in metrics.
+- **GPU power and idle polling** (v278, v279): power draw against the limit on the dashboard; stop polling `nvidia-smi` when nothing is loaded.
+- **Reasoning effort discovery** (v284): read thinking levels from the upstream when a stanza sets none. Builds on #241.
+- **Small fixes to test for:** `GET /props?autoload=false` answers 409 rather than loading (v272); `Expect: 100-continue` uploads through a wrapped response writer (v272); multipart temp files removed after the request (v280); a request whose client left during the load wait is not forwarded (v281); config check rejects negative timeouts (v283).
+
+### Already in model-router
+
+Capacity eviction preferring idle models (v267, v280), progress-extended health deadline and streamed load status, failed-load cooldown, VRAM headroom (ideas 1 to 4 above, all shipped), Realtime proxying (v270), an embeddings capability (v269), cross-site request handling (v277), and `/v1/models` deployment metadata (v269 context detection, v284 reasoning metadata; #241).
+
+### Not for this fleet
+
+The login system (browser sessions, hashed key files, conditional grants; v277 to v285), Kubernetes tooling, the in-app help chat, Wake-on-LAN, Unix socket listening, and the 3D embeddings viewer. The fleet is a LAN mesh with optional API keys and no user accounts.
+
+Sources: https://github.com/mostlygeek/llama-swap/releases (v267 to v285).
 
 ## See also
 
