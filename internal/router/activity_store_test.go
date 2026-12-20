@@ -28,14 +28,16 @@ func storeCfg(t *testing.T, extra string) (*config.Config, string) {
 }
 
 func chatRow(id int, ts time.Time, model, prompt string) (ActivityEntry, ActivityCapture) {
-	return ActivityEntry{
+	e := ActivityEntry{
 		ID: id, Timestamp: ts, Model: model, Method: "POST", Path: "/v1/chat/completions", Status: 200,
 		DurationMs: 900, TTFTMs: 300,
 		Tokens: TokenStats{PromptTokens: 40, CompletionTokens: 20, PromptMs: 100, PredictedMs: 500},
-	}, ActivityCapture{
+	}
+	c := ActivityCapture{
 		ReqBody:  `{"messages":[{"role":"user","content":"` + prompt + `"}]}`,
 		RespBody: `{"choices":[{"message":{"content":"ok"}}]}`,
 	}
+	return e, c
 }
 
 // Rows and captures written before a restart are back after it, ids continue
