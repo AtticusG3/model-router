@@ -4,7 +4,7 @@ All notable changes to this project are recorded here.
 Format: [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/). Versions: [SemVer 2.0.0](https://semver.org/spec/v2.0.0.html).
 Dates are YYYY-MM-DD (AEST).
 
-Tags: `v0.1.0` (back-filled from the merges on `master` up to 2026-11-22, re-pointed onto the rewritten history), `v0.2.0` (22 Nov 2026), `v0.3.0` (22 Nov 2026) `v0.4.0` (26 Nov 2026) and `v0.5.0` (20 Dec 2026). Cut a release by tagging `master` and pasting the version's section into the release body.
+Tags: `v0.1.0` (back-filled from the merges on `master` up to 2026-11-22, re-pointed onto the rewritten history), `v0.2.0` (22 Nov 2026), `v0.3.0` (22 Nov 2026), `v0.4.0` (26 Nov 2026) and `v0.5.0` (20 Dec 2026). Pre-1.0: a breaking change bumps the minor version. Release bodies are written from the version's section following the `writing-release-notes` rules, not pasted.
 
 ## [Unreleased]
 
@@ -12,49 +12,39 @@ Nothing yet.
 
 ## [0.5.0] - 2026-12-20
 
-### Upgrade notes
-
-- **Breaking:** the `-overlay` command-line flag is gone (see Removed). A unit that passes it now fails to start with `flag provided but not defined: -overlay`. Merge the overlay into the main config before upgrading. Config keys from the retired `pools:`, `filters:` and `catalog.metadata_url` are ignored, not rejected, so an old config still loads.
-- Every new feature is off until configured: `activity`, `variants`, `discover_models`, `pause_state_file`, `sampling_defaults` and `otel`. A binary-only swap changes behaviour in two ways: client keys no longer reach peers (#243), and `/v1/models` reports deployment metadata (#241).
-- `/_router/pause`, `/_router/resume` and `DELETE /_router/activity/{id}` are control routes. Keep `security` set on any node that is reachable beyond the operator.
-
 ### Security
 
-- Client credentials no longer reach peers (#243). `Authorization`, `x-api-key` and `Proxy-Authorization` are removed from every request to a peer (proxied requests, `/_router/load`, job polls, telemetry), so a key that opens this router never reaches another node or a hosted upstream such as OpenRouter. New per-peer `api_key_env` sends the peer's own key as `Authorization: Bearer`; config check fails when the named variable is unset. Local backends still receive the client's header.
+- Client API keys no longer reach peers (#243). Before, a key sent to this router was forwarded to any peer it spilled to, including hosted upstreams such as OpenRouter. Now `Authorization`, `x-api-key` and `Proxy-Authorization` are stripped on every peer request, and a peer that needs a key gets its own from `api_key_env`. No action needed unless a peer relied on the forwarded key: give it `api_key_env`.
+
+### Breaking
+
+- The `-overlay` command-line flag is removed. A unit that passes it fails to start with `flag provided but not defined: -overlay`. Fix: merge the overlay file into the main config and drop the flag from `ExecStart`. Configs that still carry the retired `pools:`, `filters:` or `catalog.metadata_url` keys load as before; the keys are ignored.
 
 ### Added
 
-- Activity history on disk (#247): `activity.store` (off by default; 500 MB and 14 days when on) writes finished rows and captures to a rotating JSON-lines file and restores them at start-up. Hourly charts of tokens, requests, errors and queue / prefill / decode time, plus a per-model table, from the new `GET /_router/activity/series`. `DELETE /_router/activity/{id}` forgets one capture. `activity.no_capture` names keys, addresses or peers whose bodies are never kept, here or on a peer the request spills to.
-- Smaller model variants (#244): a stanza may list `variants` (lower quant or shorter context, largest first). When the full model will not fit, even after evicting stale models, the router starts the largest variant that fits without evicting anything, so an idle model stays loaded and a busy one is never touched. No swap-up while it runs. Status shows `variant`; `/v1/models` reports the running variant's context.
-- Operator pause and resume (#245): `POST /_router/pause[/{model_id}]` and `/_router/resume[/{model_id}]`. A paused node or model takes no new requests (clients spill to a peer that has the model, else `503` with `Retry-After`; peer loads are refused), running requests finish, and `?unload=true` unloads once they do. Peers see it in telemetry and skip it. `pause_state_file` keeps it across restarts. Shown in status, `/metrics` (`model_router_paused`) and the dashboard (Pause node toggle, per-model Pause / Resume).
-- Model lists for OpenAI-compatible peers (#246): `discover_models: true` fetches the peer's own list at start-up and every `peer_discover_seconds` (default 3600), sending the peer's `api_key_env` key. `include` globs (required) and `exclude` globs pick the ids; `*` crosses `/`. Discovered models route and show on `/v1/models` with the limits the upstream reports. A failed fetch keeps the last good list and is logged once.
-- Per-model recommended sampling values (#241): stanza `sampling_defaults` (`temperature`, `top_p`, `top_k`, `min_p`, `typical_p`, presence, frequency and repetition penalties), optional `thinking_sampling_defaults` per `reasoning_effort` level, and optional seeding from a Hugging Face `generation_config.json`. Applied only to the fields a generation request leaves out; a client value, even `null`, always wins. Off unless configured, and the body is otherwise passed on byte for byte.
-- `/v1/models` deployment metadata in OpenRouter field names (#241): `context_length` (stanza, else what the running backend reports via `/props` or `/v1/models`, else `--ctx-size`), `max_completion_tokens`, `top_provider`, `architecture` input and output modalities, `thinking_levels`, `supported_parameters`, `default_parameters` and `meta.modelrouter.hf_repo`. Omitted when unknown. Peers advertise it in telemetry (`model_meta`), so remote rows carry it too.
-- Operator UI effects (FX) now animate: a PlanHQ-style 8-bit pixel-block field behind the page that lights up under the pointer and sparkles while idle, a rolling CRT beam with scanlines and vignette, pulsing heading glow, blinking block cursors, status-dot pulse, stat-card sweeps and a CRT power-on and view tune-in. FX defaults off under reduced motion, more contrast and forced colours; switching it on by hand overrides reduced motion for that page load only. Nothing is stored.
-- Optional OpenTelemetry trace export (`otel:` config block and the standard `OTEL_EXPORTER_OTLP_*` env vars), off by default: one OTLP/HTTP JSON span per proxied generation request with GenAI model, token usage, time to first token, duration, target and status, ready for Langfuse v4. Session, user and trace name from `X-Langfuse-*` / `X-Session-Id` headers or body `metadata`; prompt and completion export only with `capture_content: true`; peer spills are exported once. Export never blocks requests: spans drop and are counted on `/metrics` (`model_router_otel_spans_exported_total`, `model_router_otel_spans_dropped_total`). Startup-only, no new dependencies. See `docs/trace-export.md`.
+- Activity history survives a restart (#247): set `activity.store`. The page gains hourly charts of tokens, requests, errors and queue / prefill / decode time, and a capture can be deleted. `activity.no_capture` lists keys, addresses or peers whose bodies are never kept.
+- Pause and resume a node or one model (#245) from the dashboard or `POST /_router/pause` and `/_router/resume`. Running requests finish; new ones go to a peer or get `503`. Add `pause_state_file` to keep a pause across restarts.
+- A model that won't fit in free VRAM can start as a smaller variant (#244) instead of evicting other models: list `variants` on the stanza, largest first.
+- OpenAI-compatible peers can list their own models (#246): `discover_models: true` with `include` globs, refreshed hourly.
+- Per-model sampling defaults (#241): `sampling_defaults` fills only the values a request leaves out.
+- `/v1/models` reports context length, max output, modalities and supported parameters (#241), in OpenRouter field names.
+- Optional OpenTelemetry trace export to Langfuse or any OTLP endpoint: `otel:` block, off by default. See `docs/trace-export.md`.
+- Animated retro effects in the operator UI. Off under reduced motion and forced colours.
 
 ### Changed
 
-- Operator UI palette and type: deeper screen, three surface steps, hard 8-bit offset drop shadows, larger bold uppercase headings, green-tint labels instead of blue, zebra table rows, and a content column that grows to 2200px with a larger type step on 1800px+ and 2400px+ screens.
-- Converted the six plain-prose image caption enhancer profiles (`z-image`, `z-anime`, `krea2`, `flux2-klein`, `flux3-klein`, `qwen-image-2.1`) from per-profile Go files to embedded text templates under `internal/router/prompts/`.
-- Split `internal/router/router.go` into focused files (`router.go`, `eviction.go`, `local_proxy.go`, `peer_proxy.go`, `catalog_status.go`).
-- Split `internal/config/config.go`, `internal/router/activity.go`, and `internal/router/server.go` into focused files (`schema.go`, `stanza.go`, `parse.go`, `config.go`; `activity.go`, `activity_proxy.go`, `activity_stats.go`, `activity_images.go`, `activity_stream.go`; `wsConn`/`wsFrames` moved to `realtime.go`, `handleMetrics` to `metrics.go`).
-- Archived one-off `deploy/` benchmark/graft scripts, unused `llama-server.wrapper.*` files, `overlay-split.py`, and offline `nugget` files under `archive/` for 90-day retention (eligible for deletion after 2027-03-13).
+- The operator UI has a new palette and larger type, and uses the full width of wide screens.
 
 ### Fixed
 
-- The catalog's context length no longer reads a `taskset -c` CPU list (or another launch wrapper's `-c`) as the model's `-c` context size.
-- Fixed a `stopCh`/`stopOnce` data race in `Managed` crash-restart vs `Stop`, and guarded `StateRunning` against concurrent `StateStopping`.
-- Fixed a voice library torn-read race by using `sync.RWMutex` and removing `.json` sidecars before `.wav` clips on delete.
-- Fixed async job `DELETE` on non-adapter backends to release model occupancy before flushing the HTTP response, matching the `sdcpp` adapter path.
-- Fixed `/v1/models` to return `"data": []` instead of `null` when empty, fixed `Content-Type: application/json` header ordering via `writeJSONStatus`, guarded `ActivityLog.Preview` bounds and `HasCapture` eviction, and hardened `wavSeconds` / `decodeImage` against integer overflow.
+- `/v1/models` returned `"data": null` instead of `[]` when no models were listed.
+- A launch command wrapped in `taskset -c` reported the CPU list as the model's context length.
+- After deleting an async job, a client that checked straight away could still see the model as busy.
+- Rare crashes when a backend restarted while being stopped, or a voice clip was read while being deleted.
 
 ### Removed
 
-- Retired the unused `-overlay` runtime config loader (`internal/config/overlay.go`).
-- Retired unused `pools:`, `filters:`, and `catalog.metadata_url` config/routing subsystems (`max_instances` kept).
-- Removed the duplicate Python `deploy/sd-router-shim` wrapper (and its test suite) and switched `gareths-homelab`'s `fibo-2.0-edit-turbo` stanza to direct `sd-server` + Go `image_pipeline`.
-- Removed offline `nugget` peer entries from `configs/digger.yaml` and `configs/nomad.yaml`.
+- The Python `sd-router-shim`; image models use the built-in image pipeline.
 
 ## [0.4.0] - 2026-11-26
 
