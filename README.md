@@ -270,7 +270,9 @@ per proxied request to Langfuse or any OTLP/HTTP collector, off by default;
 see [Trace export](docs/trace-export.md)). A stanza can also set recommended
 sampling values (`sampling_defaults`, optionally per thinking level or seeded
 from a `generation_config.json`), applied only to the fields a request leaves
-out, and the deployment limits `/v1/models` publishes (`context_length`,
+out, and smaller `variants` (a lower quant or shorter context) that the
+router starts when the full model would not fit without evicting an idle
+model (SPEC, Variants), and the deployment limits `/v1/models` publishes (`context_length`,
 `max_completion_tokens`, `thinking_levels`); see SPEC, Model metadata. Tracked fleet configs are in `configs/` (plus
 `qwen-fixed-chat-template.jinja` for Qwen 3.5/3.6/3.8 llama-server
 stanzas); they carry placeholder addresses, so substitute real addresses before

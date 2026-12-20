@@ -26,6 +26,11 @@ func (r *Router) localCanServe(s *config.Stanza) bool {
 		return true
 	}
 	key := instanceKey(s.ModelID, 0)
+	for n := 1; n <= s.VariantCount(); n++ {
+		if r.ledger.CanAdmit(key, s.Variant(n)) {
+			return true
+		}
+	}
 	var evict []string
 	blocked := false
 	seen := map[string]bool{}

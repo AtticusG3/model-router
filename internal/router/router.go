@@ -311,6 +311,13 @@ func (r *Router) load(ctx context.Context, key string, wait, evict bool) (int, e
 			return -1, err
 		}
 
+		// A stopped model with variants may start a smaller launch: see
+		// chooseLaunch. The pick is the stanza the supervisor starts and the
+		// ledger reserves for, until the model is unloaded.
+		if ls := r.chooseLaunch(key, s, m, evictOK); ls != s {
+			s = ls
+		}
+
 		// Admission control: reserve VRAM before spawning. Keep it until Unload
 		// or failed Start so crash-restart does not need to re-reserve.
 		// A hard start failure (the child died) gets one quiet retry so a

@@ -53,7 +53,8 @@ func (s *Stanza) CPUOnly() bool {
 // hold, slots, filters and the rest are not part of the launch.
 func (s *Stanza) LaunchEqual(o *Stanza) bool {
 	return s.Command == o.Command && s.rawCommand == o.rawCommand && s.Port == o.Port &&
-		slices.Equal(s.Env, o.Env) && slices.Equal(s.InstancePorts, o.InstancePorts)
+		slices.Equal(s.Env, o.Env) && slices.Equal(s.InstancePorts, o.InstancePorts) &&
+		s.VariantName == o.VariantName
 }
 
 // InstanceCount is the maximum number of concurrent copies. Always >= 1.
@@ -231,7 +232,7 @@ func (s *Stanza) validateAndNormalize(idx int, reserved map[int]bool, nextPort *
 			return fmt.Errorf("stanza %q: max_instances > 1 needs {port} in command or env", s.ModelID)
 		}
 	}
-	return nil
+	return s.buildVariants()
 }
 
 func (j *Job) validate(s *Stanza) error {

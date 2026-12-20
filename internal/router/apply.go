@@ -45,7 +45,7 @@ func (r *Router) Apply(next *config.Config) error {
 		ns := next.Stanza(instanceModel(key))
 		if n := instanceIndex(key); ns == nil || n < 0 || n >= ns.InstanceCount() {
 			remove = append(remove, key)
-		} else if os := m.stz(); !os.LaunchEqual(ns) {
+		} else if os := m.stz(); !launchStillValid(os, ns) {
 			restart = append(restart, key)
 		} else {
 			keep = append(keep, kept{m, os})
@@ -60,7 +60,7 @@ func (r *Router) Apply(next *config.Config) error {
 
 	r.cfgp.Store(next)
 	for _, k := range keep {
-		k.m.retarget(next.Stanza(instanceModel(k.m.id)))
+		k.m.retarget(sameLaunchIn(k.m.stz(), next.Stanza(instanceModel(k.m.id))))
 	}
 
 	var restore []string // restarted keys that were running: rollback brings them back
@@ -133,4 +133,28 @@ func keepStartupOnly(next, old *config.Config, log *Logger) {
 	}
 	next.Listen, next.HeadroomMB, next.Security, next.Telemetry = old.Listen, old.HeadroomMB, old.Security, old.Telemetry
 	next.OTel = old.OTel
+}
+
+// launchStillValid reports whether a backend started from cur (a stanza or
+// one of its variants) is still a launch the next config would start: the
+// stanza itself or the variant with the same name, with an equal launch.
+func launchStillValid(cur, next *config.Stanza) bool {
+	if l := sameLaunchIn(cur, next); l != nil {
+		return cur.LaunchEqual(l)
+	}
+	return false
+}
+
+// sameLaunchIn finds cur's launch in next: next itself for the full model,
+// or next's variant of the same name. nil when next has no such variant.
+func sameLaunchIn(cur, next *config.Stanza) *config.Stanza {
+	if cur == nil || !cur.IsVariant() {
+		return next
+	}
+	for n := 1; n <= next.VariantCount(); n++ {
+		if v := next.Variant(n); v.VariantName == cur.VariantName {
+			return v
+		}
+	}
+	return nil
 }

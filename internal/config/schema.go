@@ -352,6 +352,16 @@ type Stanza struct {
 	// GenerationConfig is a Hugging Face generation_config.json read at config
 	// load; its sampling values fill SamplingDefaults keys the stanza leaves out.
 	GenerationConfig string `yaml:"generation_config"`
+	// Variants are smaller launches of the same model (a lower quant or a
+	// shorter context), largest first. When the stanza itself will not fit
+	// without evicting a model that is not stale, the router starts the first
+	// variant that fits instead. See SPEC.md, Variants.
+	Variants []VariantSpec `yaml:"variants"`
+
+	// variants are the parsed Variants as full stanzas (see Variant), and
+	// VariantName is a derived stanza's own name ("" on the stanza itself).
+	variants    []*Stanza
+	VariantName string `yaml:"-"`
 	// CloneMode is the field shape a speech backend takes a library voice's
 	// reference in: ref_audio (data URI plus ref_text) or speaker_ref_b64
 	// (raw base64 plus lang). Empty means ref_audio.
@@ -528,4 +538,14 @@ type Config struct {
 	// maxBodyBytes is the largest cap any stanza accepts, so the matcher can
 	// bound a read before it knows which stanza matched.
 	maxBodyBytes int64
+}
+
+// VariantSpec is one smaller launch of a stanza's model. Fields left empty
+// take the stanza's value.
+type VariantSpec struct {
+	Name          string   `yaml:"name"`
+	Command       string   `yaml:"command"`
+	Env           []string `yaml:"env"`
+	VramMB        int64    `yaml:"vram_mb"`
+	ContextLength int      `yaml:"context_length"`
 }

@@ -204,6 +204,15 @@ func cmpOrInt(a, b int) int {
 // context_length, else what the running backend reported, else --ctx-size in
 // its command. A hub's lab limit is never used: it is not this deployment.
 func (r *Router) deployedContext(id string, s *config.Stanza) int {
+	// A running variant reports its own context; a stopped model the full one's.
+	if ls := r.launchStanza(id, s); ls != s {
+		if ls.ContextLength > 0 {
+			return ls.ContextLength
+		}
+		if n := commandContext(ls.Command); n > 0 {
+			return n
+		}
+	}
 	if s.ContextLength > 0 {
 		return s.ContextLength
 	}
