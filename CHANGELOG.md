@@ -4,9 +4,19 @@ All notable changes to this project are recorded here.
 Format: [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/). Versions: [SemVer 2.0.0](https://semver.org/spec/v2.0.0.html).
 Dates are YYYY-MM-DD (AEST).
 
-Tags: `v0.1.0` (back-filled from the merges on `master` up to 2026-11-22, re-pointed onto the rewritten history), `v0.2.0` (22 Nov 2026), `v0.3.0` (22 Nov 2026) and `v0.4.0` (26 Nov 2026). Cut a release by tagging `master` and pasting the version's section into the release body.
+Tags: `v0.1.0` (back-filled from the merges on `master` up to 2026-11-22, re-pointed onto the rewritten history), `v0.2.0` (22 Nov 2026), `v0.3.0` (22 Nov 2026) `v0.4.0` (26 Nov 2026) and `v0.5.0` (20 Dec 2026). Cut a release by tagging `master` and pasting the version's section into the release body.
 
 ## [Unreleased]
+
+Nothing yet.
+
+## [0.5.0] - 2026-12-20
+
+### Upgrade notes
+
+- **Breaking:** the `-overlay` command-line flag is gone (see Removed). A unit that passes it now fails to start with `flag provided but not defined: -overlay`. Merge the overlay into the main config before upgrading. Config keys from the retired `pools:`, `filters:` and `catalog.metadata_url` are ignored, not rejected, so an old config still loads.
+- Every new feature is off until configured: `activity`, `variants`, `discover_models`, `pause_state_file`, `sampling_defaults` and `otel`. A binary-only swap changes behaviour in two ways: client keys no longer reach peers (#243), and `/v1/models` reports deployment metadata (#241).
+- `/_router/pause`, `/_router/resume` and `DELETE /_router/activity/{id}` are control routes. Keep `security` set on any node that is reachable beyond the operator.
 
 ### Security
 
@@ -20,7 +30,6 @@ Tags: `v0.1.0` (back-filled from the merges on `master` up to 2026-11-22, re-poi
 - Model lists for OpenAI-compatible peers (#246): `discover_models: true` fetches the peer's own list at start-up and every `peer_discover_seconds` (default 3600), sending the peer's `api_key_env` key. `include` globs (required) and `exclude` globs pick the ids; `*` crosses `/`. Discovered models route and show on `/v1/models` with the limits the upstream reports. A failed fetch keeps the last good list and is logged once.
 - Per-model recommended sampling values (#241): stanza `sampling_defaults` (`temperature`, `top_p`, `top_k`, `min_p`, `typical_p`, presence, frequency and repetition penalties), optional `thinking_sampling_defaults` per `reasoning_effort` level, and optional seeding from a Hugging Face `generation_config.json`. Applied only to the fields a generation request leaves out; a client value, even `null`, always wins. Off unless configured, and the body is otherwise passed on byte for byte.
 - `/v1/models` deployment metadata in OpenRouter field names (#241): `context_length` (stanza, else what the running backend reports via `/props` or `/v1/models`, else `--ctx-size`), `max_completion_tokens`, `top_provider`, `architecture` input and output modalities, `thinking_levels`, `supported_parameters`, `default_parameters` and `meta.modelrouter.hf_repo`. Omitted when unknown. Peers advertise it in telemetry (`model_meta`), so remote rows carry it too.
-
 - Operator UI effects (FX) now animate: a PlanHQ-style 8-bit pixel-block field behind the page that lights up under the pointer and sparkles while idle, a rolling CRT beam with scanlines and vignette, pulsing heading glow, blinking block cursors, status-dot pulse, stat-card sweeps and a CRT power-on and view tune-in. FX defaults off under reduced motion, more contrast and forced colours; switching it on by hand overrides reduced motion for that page load only. Nothing is stored.
 - Optional OpenTelemetry trace export (`otel:` config block and the standard `OTEL_EXPORTER_OTLP_*` env vars), off by default: one OTLP/HTTP JSON span per proxied generation request with GenAI model, token usage, time to first token, duration, target and status, ready for Langfuse v4. Session, user and trace name from `X-Langfuse-*` / `X-Session-Id` headers or body `metadata`; prompt and completion export only with `capture_content: true`; peer spills are exported once. Export never blocks requests: spans drop and are counted on `/metrics` (`model_router_otel_spans_exported_total`, `model_router_otel_spans_dropped_total`). Startup-only, no new dependencies. See `docs/trace-export.md`.
 
@@ -35,7 +44,6 @@ Tags: `v0.1.0` (back-filled from the merges on `master` up to 2026-11-22, re-poi
 ### Fixed
 
 - The catalog's context length no longer reads a `taskset -c` CPU list (or another launch wrapper's `-c`) as the model's `-c` context size.
-
 - Fixed a `stopCh`/`stopOnce` data race in `Managed` crash-restart vs `Stop`, and guarded `StateRunning` against concurrent `StateStopping`.
 - Fixed a voice library torn-read race by using `sync.RWMutex` and removing `.json` sidecars before `.wav` clips on delete.
 - Fixed async job `DELETE` on non-adapter backends to release model occupancy before flushing the HTTP response, matching the `sdcpp` adapter path.
