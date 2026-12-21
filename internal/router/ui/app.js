@@ -11,7 +11,7 @@
   document.querySelectorAll('.nav button').forEach(b=>b.onclick=()=>{const view=b.dataset.view;document.querySelectorAll('.nav button').forEach(x=>{x.classList.remove('active');x.removeAttribute('aria-current')});const wasLogs=$('logs').classList.contains('active'),wasAct=$('activity').classList.contains('active');document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));b.classList.add('active');b.setAttribute('aria-current','page');$(view).classList.add('active');$('eyebrow').textContent=pageCopy[view][0];$('page-title').textContent=pageCopy[view][1];$('page-subtitle').textContent=pageCopy[view][2];if(view!=='logs')logStop();else if(!wasLogs)logStart();if(view!=='activity')actStop();else if(!wasAct)actStart()});
   async function json(url,opts){const r=await fetch(url,opts);const text=await r.text();let data;try{data=JSON.parse(text)}catch(e){data={error:text}}if(!r.ok){const e=new Error(data.error||text||('HTTP '+r.status));e.status=r.status;throw e}return data}
   function setHealth(ok,message){$('health').textContent=message;$('side-health').textContent=ok?'Status updates every 3 seconds':'Unable to reach status endpoint';$('health-dot').className='status-dot '+(ok?'':'off');$('side-dot').className='status-dot '+(ok?'':'off')}
-  window.refresh=async function(){try{status=await json('/_router/status');const node=status.node||'unknown';const now=new Date();$('side-node').textContent=node;lastOk=now.getTime();$('updated').textContent='Updated '+now.toLocaleTimeString();setHealth(true,'Router healthy');$('dashboard').classList.remove('stale');if(downSince){downSince=0;say('● Router reachable again. Data is live.','ok')}renderSummary();renderGPUs();renderModels();renderPeers();renderPause();fillSelectors()}catch(e){setHealth(false,e.message);const at=lastOk?new Date(lastOk).toLocaleTimeString():'';if(lastOk){$('dashboard').classList.add('stale');$('updated').textContent='Last known '+at+' · stale'}else $('updated').textContent='Snapshot unavailable';if(!downSince){downSince=Date.now();say('✕ Can\'t reach /_router/status ('+e.message+'). '+(lastOk?'Showing the last snapshot from '+at+', greyed out. ':'')+'Retrying every 3 s.','err')}}};
+  window.refresh=async function(){try{status=await json('/_router/status');const node=status.node||'unknown';const now=new Date();$('side-node').textContent=node;lastOk=now.getTime();$('updated').textContent='Updated '+now.toLocaleTimeString();setHealth(true,'Router healthy');$('dashboard').classList.remove('stale');if(downSince){downSince=0;say('● Router reachable again. Data is live.','ok')}renderSummary();renderGPUs();renderModels();renderPeers();renderPause();fillSelectors();if(window.MREggs)window.MREggs.onStatus(status)}catch(e){setHealth(false,e.message);const at=lastOk?new Date(lastOk).toLocaleTimeString():'';if(lastOk){$('dashboard').classList.add('stale');$('updated').textContent='Last known '+at+' · stale'}else $('updated').textContent='Snapshot unavailable';if(!downSince){downSince=Date.now();say('✕ Can\'t reach /_router/status ('+e.message+'). '+(lastOk?'Showing the last snapshot from '+at+', greyed out. ':'')+'Retrying every 3 s.','err')}}};
   let lastOk=0,downSince=0;
   function renderSummary(){const gs=status.telemetry&&status.telemetry.gpus||[];const models=status.models||[];const running=models.filter(m=>m.state==='running').length;const peers=status.peers||{};$('stat-gpus').textContent=gs.length;$('stat-running').textContent=running;$('stat-models').textContent=models.length;const pn=Object.keys(peers),notFresh=pn.filter(n=>!peerFresh(n,peers[n]||{})).length;$('stat-peers').textContent=pn.length+(notFresh?' ('+notFresh+' not fresh)':'');$('model-summary').textContent=models.length+' entries · '+running+' online'}
   function renderGPUs(){const gs=status.telemetry&&status.telemetry.gpus||[];const lm=status.telemetry&&status.telemetry.loaded_models||[];const rows=gs.map(g=>{const on=lm.filter(m=>(m.gpus&&m.gpus.length?m.gpus:[m.gpu]).includes(g.index)).map(m=>'<li><span class="mono">'+esc(m.instance||m.id)+'</span>'+(m.slots?'<span class="subtle">'+esc(m.in_flight)+' in flight, '+esc(m.slots)+' slots</span>':'')+'</li>');const total=Number(g.total_mb)||0,free=Number(g.free_mb)||0,stale=Number(g.free_if_stale_evicted_mb)||free,idle=Number(g.free_if_idle_evicted_mb)||stale;const used=total?Math.max(0,Math.min(100,((total-free)/total)*100)):0;return '<tr><td><span class="gpu-index">GPU '+esc(g.index)+'</span> <span class="gpu-name">'+esc(g.name||'GPU '+g.index)+'</span></td><td><div class="meter" role="progressbar" aria-label="GPU '+esc(g.index)+' memory used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+Math.round(used)+'">'+vbar(used)+'<span class="meter-pct">'+Math.round(used)+'%</span></div></td><td class="num gpu-free">'+esc(free)+' MB</td><td class="num">'+esc(total)+' MB</td><td class="num">'+esc(idle)+' MB</td><td><ul class="gpu-models" aria-label="Models on GPU '+esc(g.index)+'">'+(on.join('')||'<li class="subtle">No models</li>')+'</ul></td></tr>'}).join('');setHTML($('gpu-cards'),rows?'<div class="panel"><div class="table-wrap"><table class="table gpu-table"><thead><tr><th>GPU</th><th>Used</th><th class="num">Free</th><th class="num">Total</th><th class="num">If idle evicted</th><th>Models</th></tr></thead><tbody>'+rows+'</tbody></table></div></div>':'<div class="panel empty">No GPU telemetry yet. It appears after the first GPU poll on this node.</div>')}
@@ -366,6 +366,7 @@
     const body={model:$('chat-model').value,messages:[{role:'user',content:capture()?capture().chatContent($('chat-prompt').value):$('chat-prompt').value}],max_tokens:Number($('chat-tokens').value)||256,temperature:Number($('chat-temp').value)||0.7,stream:true};
     const n=capture()?capture().chatAttachmentCount():0,h=histStart('chat',n?$('chat-prompt').value+' (+'+n+' attachment'+(n>1?'s':'')+')':undefined);
     let reasoning='',content='',raf=0;
+    if(window.MREggs)window.MREggs.onChatStart();
     const schedule=()=>{if(raf)return;raf=requestAnimationFrame(()=>{raf=0;paintChat(out,reasoning,content,true)})};
     try{
       const r=await fetch('/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
@@ -386,7 +387,7 @@
           try{
             const d=JSON.parse(raw),c=d.choices&&d.choices[0]&&d.choices[0].delta||{};
             if(c.reasoning_content)reasoning+=c.reasoning_content;
-            if(c.content)content+=c.content;
+            if(c.content){if(!content&&window.MREggs)window.MREggs.onChatToken(out);content+=c.content}
             schedule();
           }catch(e){}
         }
@@ -1799,7 +1800,7 @@
   const fxSaved=store.get(FX_KEY);
   let fxOn=fxSaved==='on'?true:fxSaved==='off'?false:!(mm('(prefers-reduced-motion: reduce)')||mm('(prefers-contrast: more)')||mm('(forced-colors: active)'));
   let fxForced=fxSaved==='on';
-  function fxToggle(){if(theme!=='green'){say('Effects are part of the Green theme.','info');return}fxOn=!fxOn;fxForced=fxOn;store.set(FX_KEY,fxOn?'on':'off');fxSet(fxOn);say('Effects '+(fxOn?'on':'off')+'.','info')}
+  function fxToggle(){if(theme!=='green'){say('Effects are part of the Green theme.','info');return}fxOn=!fxOn;fxForced=fxOn;store.set(FX_KEY,fxOn?'on':'off');fxSet(fxOn);if(window.MREggs)window.MREggs.refresh();say('Effects '+(fxOn?'on':'off')+'.','info')}
   // themeSet applies a theme: data-theme on <html>, the theme-color meta, the radio group, the charts and
   // FX. Choosing Light or Dark leaves the saved FX choice alone, so Green gets it back.
   function themeSet(t,save){
@@ -1808,13 +1809,15 @@
     const m=document.querySelector('meta[name=theme-color]');if(m&&m.setAttribute)m.setAttribute('content',THEME_BG[t]);
     document.querySelectorAll('#theme-switch input[name=theme]').forEach(i=>{i.checked=i.value===t});
     if(save)store.set(THEME_KEY,t);
-    fxSet(fxOn);if(field)field.redraw();
+    fxSet(fxOn);if(field)field.redraw();if(window.MREggs)window.MREggs.refresh();
     // Charts read their colours at draw time: on a change (not at start-up), redraw the ones on screen.
     if(save){if(actRows.length)actRender();const v=document.getElementById('activity');if(v&&v.classList&&v.classList.contains('active'))actHistory()}
   }
   // The <head> script already set data-theme before first paint; read it back, or work it out the same way.
   const themeStart=()=>{const s=store.get(THEME_KEY);if(THEMES.includes(s))return s;const a=document.documentElement&&document.documentElement.getAttribute&&document.documentElement.getAttribute('data-theme');if(THEMES.includes(a))return a;return mm('(prefers-color-scheme: light)')?'light':'dark'};
   themeSet(themeStart(),false);
+  // Calendar easter eggs (eggs.js): the GPU rooms move under the same rule as the pixel field.
+  if(window.MREggs)window.MREggs.start({motion:()=>theme==='green'?(fxOn&&(fxForced||!mm('(prefers-reduced-motion: reduce)'))):!mm('(prefers-reduced-motion: reduce)')});
   document.querySelectorAll('#theme-switch input[name=theme]').forEach(i=>i.addEventListener('change',()=>{if(i.checked){themeSet(i.value,true);say('Theme: '+i.value+'.','info')}}));
   $('fx-toggle').addEventListener('click',fxToggle);
   const goView=v=>{const b=document.querySelector('.nav [data-view='+v+']');if(b)b.click()};

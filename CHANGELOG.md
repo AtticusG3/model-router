@@ -8,7 +8,9 @@ Tags: `v0.1.0` (back-filled from the merges on `master` up to 2026-11-22, re-poi
 
 ## [Unreleased]
 
-Nothing yet.
+### Added
+
+- Calendar easter eggs in the operator UI. Under the GPU capacity table, one small pixel room per GPU: a worker carries a crate in when a model starts on that card, types faster as requests come in, and packs up when the model unloads; the bar on the wall is the card's real VRAM use. On holidays the rooms, the tab icon, the loading spinner, the chat placeholder and the sidebar subtitle change, from your computer's date (Australian calendar; Anzac Day and Remembrance Day's minute are still and quiet). Decoration only: nothing is fetched or stored and the API is unchanged. Follows the FX and reduced-motion rules. Preview with `?egg=<day>`. See [Calendar easter eggs](docs/easter-eggs.md).
 
 ## [0.6.0] - 2026-12-21
 
