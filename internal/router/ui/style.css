@@ -717,10 +717,10 @@ html.preview-open{overflow:hidden}
 
 /* Calendar easter eggs (eggs.js). Decoration only: aria-hidden, no pointer events, never over text.
    GPU rooms sit under the GPU capacity table; on narrow screens they are hidden. */
-.egg-rooms{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin-top:8px;pointer-events:none;opacity:.85}
+.egg-rooms{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px;margin-top:8px;pointer-events:none;opacity:.85}
 .egg-room{position:relative;border:1px solid var(--hairline);background:var(--panel);overflow:hidden}
-.egg-room-cv{display:block;width:100%;height:60px;image-rendering:pixelated}
-.egg-room-label{position:absolute;left:6px;top:4px;color:var(--muted);font:600 10px/1 var(--font-mono);letter-spacing:.06em}
+.egg-room-cv{display:block;width:100%;height:90px;image-rendering:pixelated}
+.egg-room-label{position:absolute;left:6px;top:5px;color:var(--muted);font:600 10px/1 var(--font-mono);letter-spacing:.06em}
 .egg-confetti{position:absolute;pointer-events:none;z-index:var(--z-fx);image-rendering:pixelated}
 html.egg-spin .spinner{border:0;width:auto;height:auto;animation:egg-bob 1s ease-in-out infinite}
 html.egg-spin .spinner:before{content:var(--egg-spin);font-size:12px;line-height:1}

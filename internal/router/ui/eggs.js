@@ -122,13 +122,13 @@ window.MREggs=(function(){
   }
 
   /* ---------------- GPU rooms ---------------- */
-  var PX=2, RW=0, RH=30, FLOOR=RH-3;
+  var PX=3, RW=0, RH=30, FLOOR=RH-3;
   var strip=null, rooms={}, lastStatus=null, started=false;
-  var C={wall:'#0f1a13',floor:'#1a2c1f',line:'#2f6a43',desk:'#3d6b48',screen:'#4dff88',bar:'#4dff88',barBg:'#122017',
+  var LIGHT=false, C={wall:'#0f1a13',floor:'#1a2c1f',line:'#2f6a43',desk:'#3d6b48',screen:'#4dff88',bar:'#4dff88',barBg:'#122017',
     bot:'#7fb38a',botD:'#3d6b48',eye:'#4ee6e6',text:'#b8e6c0'};
   function palette(){   /* follow the page theme: read CSS variables once per theme change */
     var cs=getComputedStyle(document.documentElement), v=function(n,f){var x=cs.getPropertyValue(n).trim();return x||f};
-    var light=document.documentElement.getAttribute('data-theme')==='light';
+    var light=LIGHT=document.documentElement.getAttribute('data-theme')==='light';
     C.wall=light?'#f3f2f1':v('--p-panel','#0f1a13'); C.floor=v('--p-raised','#1a2c1f'); C.line=v('--line','#2f6a43');
     C.desk=v('--line-strong','#3d6b48'); C.screen=v('--accent','#4dff88'); C.bar=v('--accent','#4dff88'); C.barBg=v('--p-hair','#122017');
     C.bot=light?'#505a5f':v('--p-muted','#7fb38a'); C.botD=light?'#0b0c0c':v('--p-rule','#3d6b48'); C.eye=v('--focus','#4ee6e6'); C.text=v('--text','#b8e6c0');
@@ -291,13 +291,8 @@ window.MREggs=(function(){
     g.clearRect(0,0,W,RH);
     P(g,0,0,W,FLOOR,C.wall); P(g,0,FLOOR,W,RH-FLOOR,C.floor); P(g,0,FLOOR,W,1,C.line);
     if(has('dawn')){P(g,0,0,W,FLOOR,'rgba(6,8,12,.45)');P(g,0,FLOOR-3,W,3,'rgba(242,150,70,.18)')}
-    /* VRAM gauge on the wall: the card's real usage */
     var bw=Math.min(60,W-20), bx=W-bw-6;
-    P(g,bx-1,3,bw+2,5,C.desk); P(g,bx,4,bw,3,C.barBg);
-    var fill=Math.round(bw*r.usedShow); P(g,bx,4,fill,3,T.crate&&BASE!=='plain'&&BASE!=='anzac'&&BASE!=='remembrance-minute'?T.crate[0]:C.bar);
-    if(BASE==='christmas')for(var tx=bx;tx<bx+fill;tx+=3)P(g,tx,3,1,1,pick(['#e05a50','#4ee07a','#ffd34d']));
-    if(T.yellow){P(g,bx-6,3,3,3,'rgba(242,201,76,.3)');P(g,bx-5,4,1,1,'#f2c94c')}
-    if(has('bunting')||has('flags')||has('lanterns')||has('fairy')){for(var x=3,i=0;x<bx-8;x+=4,i++){var col=has('flags')?(i%2?'#e6edf5':'#1b1b1b'):has('lanterns')?'#c8302a':has('fairy')?pick(['#e05a50','#4ee07a','#ffd34d']):(i%2?'#2e7d4f':'#f2c94c');P(g,x,1,2,1,col);if(!has('fairy'))P(g,x,2,1,1,col)}}
+    if(has('bunting')||has('flags')||has('lanterns')||has('fairy')){for(var x=22,i=0;x<bx-8;x+=4,i++){var col=has('flags')?(i%2?(LIGHT?'#9aa3ad':'#e6edf5'):'#1b1b1b'):has('lanterns')?'#c8302a':has('fairy')?pick(['#e05a50','#4ee07a','#ffd34d']):(i%2?'#2e7d4f':'#f2c94c');P(g,x,1,2,1,col);if(!has('fairy'))P(g,x,2,1,1,col)}}
     if(has('moon')){P(g,8,3,3,1,'#e8dfa8');P(g,7,4,2,2,'#e8dfa8');P(g,8,6,3,1,'#e8dfa8')}
     drawProp(g,r);
     /* desks */
@@ -312,6 +307,10 @@ window.MREggs=(function(){
     if(r.vigCrit)drawCrit(g,r.vigCrit);
     r.parts.forEach(function(p){g.globalAlpha=Math.min(1,p.l);if(p.sprig){P(g,p.x,p.y,3,1,p.c);P(g,p.x+1,p.y-1,1,1,p.c)}else P(g,p.x,p.y,1,1,p.c||C.text)});
     g.globalAlpha=1;
+    /* VRAM gauge on the wall: the card's real usage. Drawn after particles so snow never crosses it. */
+    P(g,bx-1,3,bw+2,5,C.desk); P(g,bx,4,bw,3,C.barBg);
+    var fill=Math.round(bw*r.usedShow); P(g,bx,4,fill,3,C.bar);
+    if(T.yellow){P(g,bx-6,3,3,3,'rgba(242,201,76,.3)');P(g,bx-5,4,1,1,'#f2c94c')}
     if(has('dark')){P(g,0,0,W,RH,'rgba(6,8,12,.55)');var fl=Math.floor(r.time*7)%3;P(g,W-14,FLOOR-3,1,3,'#e6dcc0');P(g,W-14,FLOOR-5,1,2,fl?'#ffd34d':'#ff9d3a')}
     if(r.flick>0){r.flick-=1/24;if(Math.floor(r.time*20)%2)P(g,0,0,W,RH,'rgba(6,8,12,.5)')}
     if(hush)P(g,0,0,W,RH,'rgba(6,8,12,.35)');
