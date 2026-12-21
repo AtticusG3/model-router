@@ -714,3 +714,17 @@ html:is([data-theme=light],[data-theme=dark]){
 .preview-frame{padding:0 16px 16px}
 .preview-frame iframe{display:block;width:100%;min-width:min(800px,100%);height:clamp(600px,calc(100vh - 190px),900px);border:1px solid var(--line-strong);background:#fff}
 html.preview-open{overflow:hidden}
+
+/* Calendar easter eggs (eggs.js). Decoration only: aria-hidden, no pointer events, never over text.
+   GPU rooms sit under the GPU capacity table; on narrow screens they are hidden. */
+.egg-rooms{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin-top:8px;pointer-events:none;opacity:.85}
+.egg-room{position:relative;border:1px solid var(--hairline);background:var(--panel);overflow:hidden}
+.egg-room-cv{display:block;width:100%;height:60px;image-rendering:pixelated}
+.egg-room-label{position:absolute;left:6px;top:4px;color:var(--muted);font:600 10px/1 var(--font-mono);letter-spacing:.06em}
+.egg-confetti{position:absolute;pointer-events:none;z-index:var(--z-fx);image-rendering:pixelated}
+html.egg-spin .spinner{border:0;width:auto;height:auto;animation:egg-bob 1s ease-in-out infinite}
+html.egg-spin .spinner:before{content:var(--egg-spin);font-size:12px;line-height:1}
+@keyframes egg-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
+@media(max-width:740px){.egg-rooms{display:none}}
+@media(prefers-reduced-motion:reduce){html:not(.fx-force).egg-spin .spinner{animation:none}}
+@media(forced-colors:active){.egg-rooms{display:none}}

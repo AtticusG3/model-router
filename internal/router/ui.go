@@ -28,6 +28,16 @@ var uiMediaCaptureJS string
 //go:embed ui/pixel.js
 var uiPixelJS string
 
+// uiHolidaysJS is the calendar engine from the calendar-easter-eggs skill, embedded unchanged
+// (ui_eggs_test.go fails if it drifts from the skill's copy). uiEggsJS draws the GPU rooms and the
+// small seasonal touches on top of it. Both load before app.js.
+//
+//go:embed ui/holidays.js
+var uiHolidaysJS string
+
+//go:embed ui/eggs.js
+var uiEggsJS string
+
 // uiAppJS is app.js as served, with the bundled family icons filled in.
 var uiAppJS = strings.Replace(uiJS, "__EMBED_FAMILY_ICONS__", familyIconsJSON(), 1)
 
@@ -36,6 +46,8 @@ var uiAppJS = strings.Replace(uiJS, "__EMBED_FAMILY_ICONS__", familyIconsJSON(),
 var webUIHTML = strings.NewReplacer(
 	"__EMBED_CSS__", uiCSS,
 	"__EMBED_PIXEL_JS__", uiPixelJS,
+	"__EMBED_HOLIDAYS_JS__", uiHolidaysJS,
+	"__EMBED_EGGS_JS__", uiEggsJS,
 	"__EMBED_MEDIA_CAPTURE_JS__", uiMediaCaptureJS,
 	"__EMBED_JS__", uiAppJS,
 ).Replace(uiIndexHTML)

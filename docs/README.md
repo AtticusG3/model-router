@@ -2,7 +2,7 @@
 
 # model-router docs
 
-> **Type:** Reference (index) · **Audience:** everyone · **Last reviewed:** 2026-12-18 · **Owner:** @kevyn
+> **Type:** Reference (index) · **Audience:** everyone · **Last reviewed:** 2026-12-21 · **Owner:** @kevyn
 
 ## Start here
 
@@ -56,6 +56,7 @@ Legend: 🟢 current · 🟡 needs review · 🔴 known wrong · 🔵 planned
 | Repo root | [PLAN](../PLAN.md) | Explanation | 🟡 needs review (hardware table predates the 2026-11-22 fleet) | 2026-11-22 |
 | Repo root | [Glossary](../GLOSSARY.md) | Reference | 🟢 current | n/a |
 | Repo root | [CHANGELOG](../CHANGELOG.md) | Reference | 🟢 current | 2026-12-18 |
+| Operator UI | [Calendar easter eggs](easter-eggs.md) | Reference | 🟢 current | 2026-12-21 |
 | Operations | [Deploy README](../deploy/README.md) | How-to | 🟢 current | 2026-12-13 |
 | Operations | [Swap-over procedure](../deploy/swap-over.md) | How-to | 🟢 current | 2026-12-13 |
 | Operations | [Backends](../deploy/backends.md) | Reference | 🟢 current | n/a |
@@ -106,6 +107,7 @@ Legend: 🟢 current · 🟡 needs review · 🔴 known wrong · 🔵 planned
 
 <!-- backlinks:start -->
 - [A failed load tries the next router peer](adr/0003-a-failed-load-tries-the-next-router-peer.md)
+- [Calendar easter eggs](easter-eggs.md)
 - [Decision models](research/decision-models.md)
 - [Decision models pass System One through](adr/0004-decision-models-pass-system-one-through.md)
 - [Domain Docs](agents/domain.md)
