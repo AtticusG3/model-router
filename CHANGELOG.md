@@ -4,13 +4,25 @@ All notable changes to this project are recorded here.
 Format: [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/). Versions: [SemVer 2.0.0](https://semver.org/spec/v2.0.0.html).
 Dates are YYYY-MM-DD (AEST).
 
-Tags: `v0.1.0` (back-filled from the merges on `master` up to 2026-11-22, re-pointed onto the rewritten history), `v0.2.0` (22 Nov 2026), `v0.3.0` (22 Nov 2026), `v0.4.0` (26 Nov 2026), `v0.5.0` (20 Dec 2026), `v0.6.0` (21 Dec 2026) and `v0.7.0` (22 Dec 2026). Pre-1.0: a breaking change bumps the minor version. Release bodies are written from the version's section following the `writing-release-notes` rules, not pasted.
+Tags: `v0.1.0` (back-filled from the merges on `master` up to 2026-11-22, re-pointed onto the rewritten history), `v0.2.0` (22 Nov 2026), `v0.3.0` (22 Nov 2026), `v0.4.0` (26 Nov 2026), `v0.5.0` (20 Dec 2026), `v0.6.0` (21 Dec 2026), `v0.7.0` (22 Dec 2026) and `v0.7.1` (22 Dec 2026). Pre-1.0: a breaking change bumps the minor version. Release bodies are written from the version's section following the `writing-release-notes` rules, not pasted.
 
 ## [Unreleased]
 
+Nothing yet.
+
+## [0.7.1] - 2026-12-22
+
+### Upgrade notes
+
+- Nothing to change: a binary swap is enough. No config keys, flags or routes changed.
+
 ### Changed
 
-- Each row of the GPU capacity table is now its own pixel room, instead of the rooms sitting in a strip under the table. The room spans the row's full width, the row takes the room's height, and the row's values are painted on the wall in pixel type: the GPU in a picture frame, Free on poster paper, Total on a plaque, If idle evicted as graffiti, the models on a whiteboard. Wider rows get more furniture. A toggle in the corner of each row collapses it back to plain text until you reopen it or reload; nothing is saved. Screen readers, narrow screens and forced-colours mode still get the plain table. See [Calendar easter eggs](docs/easter-eggs.md).
+- Each row of the GPU capacity table is now its own pixel room, instead of the rooms sitting in a strip under the table. The room spans the row's full width, the row takes the room's height, and the row's values are painted on the wall in pixel type: the GPU in a picture frame, Free on poster paper, Total on a plaque, If idle evicted as graffiti, the models on a whiteboard. Wider rows get more furniture. A toggle in the corner of each row collapses it back to plain text until you reopen it or reload; nothing is saved. Screen readers, narrow screens and forced-colours mode still get the plain table. See [Calendar easter eggs](docs/easter-eggs.md). (PR #260)
+
+### Fixed
+
+- The GPU table's Models column says "1 slot", not "1 slots".
 
 ## [0.7.0] - 2026-12-22
 
