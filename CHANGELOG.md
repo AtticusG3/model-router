@@ -8,7 +8,9 @@ Tags: `v0.1.0` (back-filled from the merges on `master` up to 2026-11-22, re-poi
 
 ## [Unreleased]
 
-Nothing yet.
+### Changed
+
+- Each row of the GPU capacity table is now its own pixel room, instead of the rooms sitting in a strip under the table. The room spans the row's full width, the row takes the room's height, and the row's values are painted on the wall in pixel type: the GPU in a picture frame, Free on poster paper, Total on a plaque, If idle evicted as graffiti, the models on a whiteboard. Wider rows get more furniture. A toggle in the corner of each row collapses it back to plain text until you reopen it or reload; nothing is saved. Screen readers, narrow screens and forced-colours mode still get the plain table. See [Calendar easter eggs](docs/easter-eggs.md).
 
 ## [0.7.0] - 2026-12-22
 

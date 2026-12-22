@@ -715,16 +715,29 @@ html:is([data-theme=light],[data-theme=dark]){
 .preview-frame iframe{display:block;width:100%;min-width:min(800px,100%);height:clamp(600px,calc(100vh - 190px),900px);border:1px solid var(--line-strong);background:#fff}
 html.preview-open{overflow:hidden}
 
-/* Calendar easter eggs (eggs.js). Decoration only: aria-hidden, no pointer events, never over text.
-   GPU rooms sit under the GPU capacity table; on narrow screens they are hidden. */
-.egg-rooms{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,420px));gap:8px;margin-top:8px;pointer-events:none;opacity:.85}
-.egg-room{position:relative;border:1px solid var(--hairline);background:var(--panel);overflow:hidden}
-.egg-room-cv{display:block;width:100%;height:90px;image-rendering:pixelated}
-.egg-room-label{position:absolute;left:6px;top:5px;color:var(--muted);font:600 10px/1 var(--font-mono);letter-spacing:.06em}
+/* Calendar easter eggs (eggs.js). Decoration only: aria-hidden, no pointer events.
+   Each GPU table row is its room: the canvas sits over the row and repaints the row's values in pixel type.
+   On narrow screens and in forced-colours mode the plain table shows instead. */
+.table-wrap{position:relative}
+.egg-layer{position:absolute;inset:0;pointer-events:none;z-index:1}
+.egg-room{position:absolute;overflow:hidden;border-bottom:1px solid var(--hairline)}
+.egg-room-cv{display:block;width:100%;height:100%;image-rendering:pixelated}
+/* a GPU row showing its room: the row takes the room's height and its text goes transparent (still in the
+   DOM for screen readers and copy); the toggle stays visible above the canvas, in the room's top-left */
+.gpu-table tr.room-on>td{height:150px;padding-top:0;padding-bottom:0;vertical-align:top;color:transparent}
+.gpu-table tr.room-on>td *{color:transparent!important;border-color:transparent!important;background:transparent!important;text-shadow:none!important}
+.gpu-table tr.room-on:hover{background:none}
+.gpu-table tr.room-on>td:first-child{position:relative}
+.room-toggle{all:unset;box-sizing:border-box;display:inline-grid;place-items:center;width:18px;height:18px;margin-right:6px;font:12px/1 var(--font-mono);color:var(--muted);cursor:pointer;border:1px solid var(--line);vertical-align:middle;background:var(--panel)}
+.room-toggle:hover{color:var(--text);border-color:var(--line-strong)}
+.room-toggle:focus-visible{outline:3px solid var(--focus);outline-offset:1px}
+.gpu-table tr.room-on .room-toggle{position:absolute;left:3px;top:auto;bottom:12px;z-index:2;margin:0;width:18px;height:18px;font:700 10px/1 var(--font-mono);color:#20242a!important;border:2px solid #5e4426!important;background:#ece5d2!important;opacity:.85;image-rendering:pixelated}
+.room-toggle:focus:not(:focus-visible){outline:none}
+.gpu-table tr.room-on .room-toggle:hover,.gpu-table tr.room-on .room-toggle:focus-visible{opacity:1}
 .egg-confetti{position:absolute;pointer-events:none;z-index:var(--z-fx);image-rendering:pixelated}
 html.egg-spin .spinner{border:0;width:auto;height:auto;animation:egg-bob 1s ease-in-out infinite}
 html.egg-spin .spinner:before{content:var(--egg-spin);font-size:12px;line-height:1}
 @keyframes egg-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
-@media(max-width:740px){.egg-rooms{display:none}}
+@media(max-width:740px){.egg-layer,.room-toggle{display:none}}
 @media(prefers-reduced-motion:reduce){html:not(.fx-force).egg-spin .spinner{animation:none}}
-@media(forced-colors:active){.egg-rooms{display:none}}
+@media(forced-colors:active){.egg-layer,.room-toggle{display:none}}

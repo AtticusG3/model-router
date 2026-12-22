@@ -31,6 +31,22 @@ func TestEmbeddedUIEggs(t *testing.T) {
 	}
 }
 
+// Each GPU table row is its room: app.js tags the row, marks it room-on when the room shows, and gives
+// it a real button (aria-expanded) that collapses it back to plain text. Checked in app.js itself, since
+// eggs.js names the same selectors when it lays the canvas over the row.
+func TestGPURowsAreRooms(t *testing.T) {
+	for _, want := range []string{`<tr data-gpu="`, `' class="room-on"'`, `class="room-toggle"`, `aria-expanded="`, "window.MREggs.toggleRoom(", "window.MREggs.roomMode()"} {
+		if !strings.Contains(uiAppJS, want) {
+			t.Errorf("app.js GPU rows missing %q", want)
+		}
+	}
+	for _, want := range []string{`tr.room-on>td{height:`, `color:transparent`, `.egg-layer{position:absolute`} {
+		if !strings.Contains(uiCSS, want) {
+			t.Errorf("style.css missing %q (row takes the room's height, text stays in the DOM)", want)
+		}
+	}
+}
+
 // The eggs never fetch, never store and never touch the API surface.
 func TestEggsAreDecorationOnly(t *testing.T) {
 	for _, gone := range []string{"fetch(", "XMLHttpRequest", "localStorage", "sessionStorage", "indexedDB", "document.cookie", "/v1/", "/_router/"} {
@@ -140,6 +156,18 @@ if(el('icon').attrs.href!=='data:default'||el('sub').textContent!=='control room
 if('placeholder' in el('chat-prompt').attrs) fail('plain day set a placeholder');
 // Movember overlay on a November theme
 E=load('?egg_date=2026-11-28'); if(!E.state().overlays.includes('movember')||!E.vignettes.includes('strut')) fail('movember strut missing');
+// row rooms: on by default on a wide screen, the toggle flips one row only, phones and forced colours keep the plain table
+globalThis.matchMedia=q=>({matches:false});
+E=load('?egg=off');
+if(!E.roomMode()) fail('rooms off on a wide screen');
+if(!E.roomOpen(0)||!E.roomOpen(1)) fail('rooms not open by default');
+if(E.toggleRoom(1)!==false||E.roomOpen(1)||!E.roomOpen(0)) fail('toggle did not collapse just GPU 1');
+if(E.toggleRoom(1)!==true||!E.roomOpen(1)) fail('toggle did not reopen GPU 1');
+globalThis.matchMedia=q=>({matches:q.includes('max-width')}); if(E.roomMode()) fail('rooms on a phone');
+globalThis.matchMedia=q=>({matches:q.includes('forced-colors')}); if(E.roomMode()) fail('rooms in forced-colours mode');
+globalThis.matchMedia=q=>({matches:false});
+// the pixel font covers printable ASCII
+if(E.glyphs!==95) fail('pixel font has '+E.glyphs+' glyphs, want 95');
 // confetti: armed only on playful holidays, once per day
 E=load('?egg=australia'); E.onChatStart(); /* no DOM canvas in node: onChatToken returns early with motion off */
 if(bad) process.exit(1); console.log('ok');
